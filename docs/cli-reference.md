@@ -43,7 +43,6 @@ For example, use `adapt org members ls` or `adapt sandbox ls --all`.
 | `images` | `list`, `get`, `import`, `pull`, `wait`, `delete` |
 | `env` | `list`, `get`, `create`, `update`, `delete` |
 | `registry` | `list`, `create`, `update`, `delete` |
-| `connections` | `list`, `get`, `create`, `update`, `delete`, `refresh`, `grant`, `oauth`, `oauth-complete`, `calls`, `principals`, `search`, `describe`, `call` |
 | `models` | `list`, `providers`, `discover` |
 | `keys` | `list`, `create`, `delete` |
 | `sessions` | `list`, `revoke`, `revoke-others` |
@@ -53,7 +52,6 @@ For example, use `adapt org members ls` or `adapt sandbox ls --all`.
 | `profiles` | Show saved API URLs, organizations, and credential status |
 | `api` | Send an authenticated request to a path on the selected API server |
 
-`connections` manages upstream MCP services.
 `mcp list` and `mcp revoke` manage clients with permission to connect to Platform.
 `mcp tools` lists the tools that Platform's own MCP server provides.
 Named commands do not cover internal compute administration, OAuth provider internals, or calling tools through `/mcp`.
@@ -532,7 +530,7 @@ On the cloud backend, these resources accept full UUIDs or unique ID prefixes:
 - Sandboxes and executions.
 - Images and registry credentials.
 - Volumes and endpoints.
-- Environment variable sets and tool connections.
+- Environment variable sets.
 - Model providers.
 
 This also applies to references such as `--image-id`, `--credential`, and both IDs in an endpoint binding.
@@ -557,7 +555,7 @@ Use full IDs in scripts.
 The Platform API must support resource ID prefixes.
 
 Authentication and organization commands require exact identifiers.
-This includes `--org`, members, invitations, keys, sessions, and grant principals.
+This includes `--org`, members, invitations, keys, and sessions.
 `org use` accepts a full organization ID or an exact slug.
 Pagination cursors, idempotency keys, and credential tokens also require exact values.
 
@@ -568,10 +566,6 @@ The `--data` option accepts a JSON object, `@file.json`, or `-` for stdin.
 ```sh
 adapt registry create --data @registry-credential.json
 adapt env update VARIABLE_SET_ID --data @variable-patch.json
-adapt connections create --data '{"name":"Tools","url":"https://tools.example.com/mcp","authType":"oauth"}'
-adapt connections oauth CONNECTION_ID
-adapt connections search "files"
-adapt connections call CONNECTION_ID read_file --arguments '{"path":"/report.txt"}'
 ```
 
 Updates require these fields:
@@ -580,7 +574,6 @@ Updates require these fields:
 | --- | --- |
 | Registry credential | All credential fields and the current `version` |
 | Environment variable set | `name`, `version`, and `env`; use null values to remove variables |
-| Tool connection | `version`, `name`, `enabled`, and `allowedTools` |
 
 Platform validates request data and permissions.
 It reports conflicts and unsupported operations.
@@ -623,10 +616,7 @@ If you use `--cursor` to request each page yourself, supply the same filters wit
 
 Resource lists use cursor pagination.
 Use `--all` to retrieve all pages.
-Connection lists and call history use a page size that the server sets.
-Do not supply `--limit` for those commands.
 Member and API-key lists use `--offset` with pages of 50 entries.
-Tool search returns a `nextOffset` value for the next page.
 
 ## Output and retries
 

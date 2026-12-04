@@ -1,7 +1,7 @@
 # Adapt Platform CLI
 
 `adapt` is the command-line client for [Adapt Platform](https://platform.adapt.com).
-It manages sandboxes, runs commands, transfers files, and calls connected tools.
+It manages sandboxes, runs commands, and transfers files.
 
 ## Install
 
@@ -188,28 +188,6 @@ Download a file from a sandbox:
 
 ```sh
 adapt files get SANDBOX_ID /tmp/output.txt ./output.txt
-```
-
-## Call connected tools
-
-Find tools on your connected Model Context Protocol (MCP) services:
-
-```sh
-adapt connections search "files"
-```
-
-In the following commands, replace `CONNECTION_ID` and `TOOL_NAME` with values from the search results.
-Show the tool's input schema:
-
-```sh
-adapt connections describe CONNECTION_ID TOOL_NAME
-```
-
-Put the required arguments in `arguments.json`.
-Then call the tool:
-
-```sh
-adapt connections call CONNECTION_ID TOOL_NAME --arguments @arguments.json
 ```
 
 ## Install the skill

@@ -29,6 +29,7 @@ fn help_and_argument_validation() {
     assert!(help.contains("Usage: adapt"));
     assert!(help.contains("auth"));
     for args in [
+        vec!["connections", "list"],
         vec!["sandbox", "create", "--cpu", "0"],
         vec!["sandbox", "create", "--image", "alpine", "--image-id", ID],
         vec!["exec", ID],
@@ -220,23 +221,16 @@ fn named_commands_match_platform_resource_contracts() {
             Some(json!({"registryCredentialId":null})),
         ),
         (
-            vec![
-                "connections",
-                "call",
-                ID,
-                "read_file",
-                "--arguments",
-                "{\"path\":\"a b\"}",
-            ],
-            "POST",
-            "/v1/gateway/call".into(),
-            Some(json!({"connectionId":ID,"tool":"read_file","arguments":{"path":"a b"}})),
-        ),
-        (
             vec!["sessions", "revoke", ID],
             "POST",
             "/v1/auth/sessions/revoke".into(),
             Some(json!({"id":ID})),
+        ),
+        (
+            vec!["mcp", "list"],
+            "GET",
+            "/v1/auth/mcp/connections".into(),
+            None,
         ),
         (
             vec!["mcp", "revoke", ID],

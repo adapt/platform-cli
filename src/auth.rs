@@ -41,7 +41,7 @@ pub fn now() -> u64 {
         .as_secs()
 }
 
-pub fn open_browser(url: &str) -> Result<()> {
+fn open_browser(url: &str) -> Result<()> {
     validate_http_url(&Url::parse(url)?)?;
     #[cfg(target_os = "macos")]
     let mut command = Command::new("open");

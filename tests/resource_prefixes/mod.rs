@@ -93,12 +93,6 @@ fn resource_commands_and_linked_ids_send_prefixes_to_the_api() {
             "/v1/execs/abcdef01",
             None,
         ),
-        (
-            vec!["connections", "describe", "abcdef01", "search"],
-            "POST",
-            "/v1/gateway/describe",
-            Some(json!({"connectionId":"abcdef01","tool":"search"})),
-        ),
     ] {
         let server = Server::start(vec![step(method, path.into(), body, json!({"id":ID}))]);
         let dir = tempfile::tempdir().unwrap();

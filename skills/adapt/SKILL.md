@@ -1,9 +1,8 @@
 ---
 name: adapt
 description: >-
-  Use the adapt CLI to manage Adapt Platform sandboxes, run remote commands,
-  transfer files, and discover or execute tools from connected MCP servers.
-  Use when the user asks to work with Platform resources or their connected tools.
+  Use the adapt CLI to manage Adapt Platform resources, run commands in
+  sandboxes, transfer files, and inspect Platform's built-in MCP tools.
 ---
 
 # Adapt Platform
@@ -11,7 +10,7 @@ description: >-
 Use `adapt COMMAND --help` for exact arguments. `adapt skill show` prints this
 guide offline. Discover resource IDs with list/search commands rather than guessing.
 Core resource selectors (sandboxes, executions, images, registries, volumes,
-endpoints, variable sets, and tool connections), including linked IDs such as
+endpoints, and variable sets), including linked IDs such as
 `--image-id`, `--credential`, and both IDs in `endpoints bind`, accept full UUIDs or
 unambiguous hexadecimal prefixes.
 Platform resolves them within the caller's authorized scope; ambiguity returns
@@ -122,26 +121,6 @@ must listen on `0.0.0.0`. Endpoint tokens authenticate the hosted app with
 sends only `-H` headers plus the endpoint token from `--token`/`--new-token`,
 never follows redirects, and exits 1 after printing the body of a non-2xx response.
 
-## Connected MCP tools
-
-```sh
-adapt connections list --all --json
-adapt connections search "slack channels"
-adapt connections describe CONNECTION_ID TOOL_NAME
-adapt connections call CONNECTION_ID TOOL_NAME --arguments @arguments.json
-```
-
-Search finds tools across the user's connections. Describe the chosen tool to
-get its input schema before constructing arguments; provider tool names and
-schemas vary. `--arguments` accepts a JSON object inline, `@file.json`, or `-`
-for stdin. Use the returned connection ID and exact tool name.
-
-For Slack, discover the channel-listing tool, inspect its schema, and call it
-to resolve a channel name to its ID. When posting is requested, discover and
-describe the message-posting tool and use that channel ID. Listing channels is
-a separate action from sending a message. Inspect tool results for reported
-errors as well as the CLI exit status.
-
 ## Models
 
 ```sh
@@ -165,8 +144,7 @@ adapt mcp tools TOOL_NAME
 `mcp tools` lists the built-in tools of Platform's own MCP server, and
 `mcp tools TOOL_NAME` prints one tool's input schema. It requires an organization
 API key (`adapt auth login --token-stdin` or `ADAPT_TOKEN`); browser sign-in
-sessions are refused. These are not the user's connected tools; use
-`connections search` for those. `mcp list` shows authorized MCP clients, not tools.
+sessions are refused. `mcp list` shows authorized MCP clients.
 
 ## Output, pagination, and retries
 
@@ -175,8 +153,7 @@ and log commands stream raw output unless `--json` is supplied, in which case
 they emit newline-delimited events. Progress and idempotency keys go to stderr.
 
 Resource listings return objects such as `{"sandboxes": [...], "nextCursor": ...}`.
-Use `--all` to follow cursor pages. Tool search uses `--offset` and its returned
-`nextOffset`; connection listings have a server-defined page size.
+Use `--all` to follow cursor pages.
 
 JSON API reads retry transient connection and gateway failures with backoff,
 honoring `Retry-After` within the original `--timeout` budget. Readiness waits keep

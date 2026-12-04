@@ -88,9 +88,6 @@ pub enum Command {
     /// Manage private registry credentials
     #[command(subcommand)]
     Registry(RegistryCommand),
-    /// Manage upstream MCP connections and call tools
-    #[command(subcommand)]
-    Connections(ConnectionCommand),
     /// Inspect model providers and the enabled model catalog
     #[command(subcommand, visible_alias = "model")]
     Models(ModelCommand),
@@ -653,70 +650,6 @@ pub enum RegistryCommand {
     },
     Delete {
         id: ResourceRef,
-    },
-}
-
-#[derive(Subcommand)]
-pub enum ConnectionCommand {
-    #[command(visible_alias = "ls")]
-    List(Page),
-    Get {
-        id: ResourceRef,
-    },
-    /// JSON: name, url, authType (none/bearer/oauth), optional token and visibility
-    Create(Data),
-    /// JSON: version, name, enabled, allowedTools, optional token
-    Update {
-        id: ResourceRef,
-        #[command(flatten)]
-        data: Data,
-    },
-    Delete {
-        id: ResourceRef,
-    },
-    Refresh {
-        id: ResourceRef,
-    },
-    /// JSON: principalType (mcp/apiKey), principalId, tools
-    Grant {
-        id: ResourceRef,
-        #[command(flatten)]
-        data: Data,
-    },
-    /// Open upstream authorization in a browser
-    Oauth {
-        id: ResourceRef,
-        #[arg(long)]
-        no_browser: bool,
-    },
-    /// Complete upstream authorization with JSON: code, state, optional iss
-    OauthComplete {
-        id: ResourceRef,
-        #[command(flatten)]
-        data: Data,
-    },
-    Calls {
-        id: ResourceRef,
-        #[command(flatten)]
-        page: Page,
-    },
-    Principals,
-    Search {
-        #[arg(default_value = "")]
-        query: String,
-        #[arg(long, default_value_t = 0)]
-        offset: u32,
-    },
-    Describe {
-        connection: ResourceRef,
-        tool: String,
-    },
-    Call {
-        connection: ResourceRef,
-        tool: String,
-        /// Tool argument object: inline JSON, @file, or -
-        #[arg(long, default_value = "{}")]
-        arguments: String,
     },
 }
 

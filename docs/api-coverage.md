@@ -4,6 +4,7 @@ Based on the resource OpenAPI document from `../platform` at `f20ded3`, plus its
 auth integrations. The `query` filter on `GET /v1/sandboxes` and the `name` and `status`
 filters on `GET /v1/images` come from platform `2396647`. `GET /v1/sandboxes/{id}/usage`
 comes from platform `d3b6c77`. The model routes come from platform `8747699`.
+Platform removed the external-tool gateway in [PR #308](https://github.com/adapt/platform/pull/308).
 Every resource operation has a named command, except model provider writes (`POST`, `PUT`,
 and `DELETE` on `/v1/model-gateway/providers`); configure providers in the Platform dashboard.
 `adapt api METHOD PATH` also exposes same-origin JSON requests for less common account operations.
@@ -64,20 +65,6 @@ one from the CLI, or reuse the UUID supplied with `--idempotency-key`.
 | `GET /v1/models` | `models list` |
 | `GET /v1/model-gateway/providers` | `models providers` |
 | `GET /v1/model-gateway/providers/{id}/models` | `models discover ID` |
-| `POST /v1/gateway/connections` | `connections create --data JSON` |
-| `GET /v1/gateway/connections` | `connections list` |
-| `GET /v1/gateway/connections/{id}` | `connections get ID` |
-| `PUT /v1/gateway/connections/{id}` | `connections update ID --data JSON` |
-| `DELETE /v1/gateway/connections/{id}` | `connections delete ID` |
-| `POST /v1/gateway/connections/{id}/refresh` | `connections refresh ID` |
-| `PUT /v1/gateway/connections/{id}/grants` | `connections grant ID --data JSON` |
-| `POST /v1/gateway/connections/{id}/oauth` | `connections oauth ID` |
-| `POST /v1/gateway/connections/{id}/oauth/complete` | `connections oauth-complete ID --data JSON` |
-| `GET /v1/gateway/connections/{id}/calls` | `connections calls ID` |
-| `GET /v1/gateway/principals` | `connections principals` |
-| `GET /v1/gateway/search` | `connections search QUERY` |
-| `POST /v1/gateway/describe` | `connections describe ID TOOL` |
-| `POST /v1/gateway/call` | `connections call ID TOOL --arguments JSON` |
 | `POST /mcp` (JSON-RPC `tools/list`) | `mcp tools [NAME]` |
 
 Auth commands use `/v1/auth/device/code`, `/device/token`, `/get-session`, and `/sign-out`.

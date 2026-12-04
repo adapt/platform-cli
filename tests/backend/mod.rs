@@ -36,7 +36,6 @@ fn local_unsupported_operations_fail_before_config_credentials_or_bootstrap() {
         vec!["endpoints", "list"],
         vec!["env", "list"],
         vec!["registry", "list"],
-        vec!["connections", "list"],
         vec!["models", "list"],
         vec!["keys", "list"],
         vec!["sessions", "list"],

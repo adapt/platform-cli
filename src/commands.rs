@@ -183,19 +183,18 @@ pub async fn run(cli: Cli) -> Result<u8> {
             | Command::Volumes(_) | Command::Endpoints(_) | Command::Images(_)) =>
             return resources(&CloudBackend(&api), command, cli.json).await,
         Command::Env(command) => match command {
-            EnvCommand::List(page) => api.list("/v1/environment-variable-sets", "sets", &page, true, &[]).await?,
+            EnvCommand::List(page) => api.list("/v1/environment-variable-sets", "sets", &page, &[]).await?,
             EnvCommand::Get { id } => api.get(&format!("/v1/environment-variable-sets/{id}")).await?,
             EnvCommand::Create(data) => api.post("/v1/environment-variable-sets", &input::object(Some(&data.data))?).await?,
             EnvCommand::Update { id, data } => put(&api, &format!("/v1/environment-variable-sets/{id}"), input::object(Some(&data.data))?).await?,
             EnvCommand::Delete { id } => delete(&api, &format!("/v1/environment-variable-sets/{id}")).await?,
         },
         Command::Registry(command) => match command {
-            RegistryCommand::List(page) => api.list("/v1/registry-credentials", "credentials", &page, true, &[]).await?,
+            RegistryCommand::List(page) => api.list("/v1/registry-credentials", "credentials", &page, &[]).await?,
             RegistryCommand::Create(data) => api.post("/v1/registry-credentials", &input::object(Some(&data.data))?).await?,
             RegistryCommand::Update { id, data } => put(&api, &format!("/v1/registry-credentials/{id}"), input::object(Some(&data.data))?).await?,
             RegistryCommand::Delete { id } => delete(&api, &format!("/v1/registry-credentials/{id}")).await?,
         },
-        Command::Connections(command) => connections(&api, command).await?,
         Command::Models(command) => match command {
             ModelCommand::List => api.get("/v1/models").await?,
             ModelCommand::Providers => api.get("/v1/model-gateway/providers").await?,
@@ -332,7 +331,7 @@ async fn filtered_list(
     no_match: Option<String>,
     json: bool,
 ) -> Result<u8> {
-    let result = api.list(path, field, page, true, filters).await?;
+    let result = api.list(path, field, page, filters).await?;
     print_filtered_list(result, field, no_match, json)
 }
 
@@ -673,7 +672,7 @@ pub(crate) async fn files(api: &Api, command: FileCommand) -> Result<Value> {
 
 pub(crate) async fn volumes(api: &Api, command: VolumeCommand) -> Result<Value> {
     match command {
-        VolumeCommand::List(page) => api.list("/v1/volumes", "volumes", &page, true, &[]).await,
+        VolumeCommand::List(page) => api.list("/v1/volumes", "volumes", &page, &[]).await,
         VolumeCommand::Get { id } => api.get(&format!("/v1/volumes/{id}")).await,
         VolumeCommand::Delete { id } => delete(api, &format!("/v1/volumes/{id}")).await,
         VolumeCommand::Create {
@@ -705,10 +704,7 @@ pub(crate) async fn volumes(api: &Api, command: VolumeCommand) -> Result<Value> 
 
 pub(crate) async fn endpoints(api: &Api, command: EndpointCommand) -> Result<Value> {
     match command {
-        EndpointCommand::List(page) => {
-            api.list("/v1/ingresses", "ingresses", &page, true, &[])
-                .await
-        }
+        EndpointCommand::List(page) => api.list("/v1/ingresses", "ingresses", &page, &[]).await,
         EndpointCommand::Get { id } => api.get(&format!("/v1/ingresses/{id}")).await,
         EndpointCommand::Create {
             name,
@@ -900,31 +896,6 @@ pub(crate) async fn images(api: &Api, command: ImageCommand) -> Result<Value> {
                 Ok(result)
             }
         }
-    }
-}
-
-async fn connections(api: &Api, command: ConnectionCommand) -> Result<Value> {
-    let root = "/v1/gateway/connections";
-    match command {
-        ConnectionCommand::List(page) => api.list(root, "connections", &page, false, &[]).await,
-        ConnectionCommand::Get { id } => api.get(&format!("{root}/{id}")).await,
-        ConnectionCommand::Create(data) => api.post(root, &input::object(Some(&data.data))?).await,
-        ConnectionCommand::Update { id, data } => put(api, &format!("{root}/{id}"), input::object(Some(&data.data))?).await,
-        ConnectionCommand::Delete { id } => delete(api, &format!("{root}/{id}")).await,
-        ConnectionCommand::Refresh { id } => api.post(&format!("{root}/{id}/refresh"), &json!({})).await,
-        ConnectionCommand::Grant { id, data } => put(api, &format!("{root}/{id}/grants"), input::object(Some(&data.data))?).await,
-        ConnectionCommand::Oauth { id, no_browser } => {
-            let result = api.post(&format!("{root}/{id}/oauth"), &json!({})).await?;
-            let url = result["url"].as_str().context("Missing OAuth URL")?;
-            if !no_browser && let Err(error) = auth::open_browser(url) { eprintln!("{error}. Open the returned URL manually."); }
-            Ok(result)
-        },
-        ConnectionCommand::OauthComplete { id, data } => api.post(&format!("{root}/{id}/oauth/complete"), &input::object(Some(&data.data))?).await,
-        ConnectionCommand::Calls { id, page } => api.list(&format!("{root}/{id}/calls"), "calls", &page, false, &[]).await,
-        ConnectionCommand::Principals => api.get("/v1/gateway/principals").await,
-        ConnectionCommand::Search { query, offset } => api.json(Method::GET, "/v1/gateway/search", None, &[("query".into(),query),("offset".into(),offset.to_string())], None).await,
-        ConnectionCommand::Describe { connection, tool } => api.post("/v1/gateway/describe", &json!({"connectionId":connection.to_string(),"tool":tool})).await,
-        ConnectionCommand::Call { connection, tool, arguments } => api.post("/v1/gateway/call", &json!({"connectionId":connection.to_string(),"tool":tool,"arguments":input::object(Some(&arguments))?})).await,
     }
 }
 

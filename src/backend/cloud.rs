@@ -25,7 +25,7 @@ impl Backend for CloudBackend<'_> {
             .map(|text| ("query".into(), text.clone()))
             .collect::<Vec<_>>();
         self.0
-            .list("/v1/sandboxes", "sandboxes", &args.page, true, &filters)
+            .list("/v1/sandboxes", "sandboxes", &args.page, &filters)
             .await
     }
     async fn sandbox_get(&self, id: ResourceRef) -> Result<Value> {

@@ -22,6 +22,7 @@ fn local_unsupported_operations_fail_before_config_credentials_or_bootstrap() {
         vec!["sandbox", "create", "--variable-set", ID],
         vec!["sandbox", "create", "--data", "@missing.json"],
         vec!["sandbox", "create", "--run-image"],
+        vec!["sandbox", "create", "--visibility", "private"],
         vec!["sandbox", "create", "--idempotency-key", ID],
         vec!["exec", ID, "--detach", "--", "true"],
         vec!["exec", ID, "--idempotency-key", ID, "--", "true"],

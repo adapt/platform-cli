@@ -31,6 +31,7 @@ fn help_and_argument_validation() {
     for args in [
         vec!["connections", "list"],
         vec!["sandbox", "create", "--cpu", "0"],
+        vec!["sandbox", "create", "--visibility", "public"],
         vec!["sandbox", "create", "--image", "alpine", "--image-id", ID],
         vec!["exec", ID],
         vec!["volumes", "quota", ID],
@@ -57,7 +58,7 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
         assert!(r.headers["user-agent"].starts_with("adapt-cli/"));
         assert_eq!(
             r.json(),
-            json!({"image":"alpine:latest","cpu":2,"memoryMiB":256,"diskMiB":128,"ttlSeconds":null,"env":{"SECRET":" a=b\n$HOME "},"labels":{"team":"dev"},"variableSetIds":[ID]})
+            json!({"visibility":"private","image":"alpine:latest","cpu":2,"memoryMiB":256,"diskMiB":128,"ttlSeconds":null,"env":{"SECRET":" a=b\n$HOME "},"labels":{"team":"dev"},"variableSetIds":[ID]})
         );
         Reply::json(202, json!({"id":ID,"status":"provisioning"}))
     })]);
@@ -70,6 +71,8 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
             "create",
             "--image",
             "alpine:latest",
+            "--visibility",
+            "private",
             "--cpu",
             "2",
             "--memory",

@@ -353,6 +353,7 @@ Use `--json` for the exact Platform totals and chart points.
 
 ```sh
 adapt sandbox create --image ubuntu:24.04 --cpu 2 --memory 2048 --wait
+adapt sandbox create --visibility private --wait
 adapt exec SANDBOX_ID -- /bin/sh -lc 'echo hello; uname -a'
 adapt exec SANDBOX_ID -it -- /bin/sh
 ```

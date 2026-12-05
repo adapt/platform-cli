@@ -471,6 +471,7 @@ fn duration(ms: f64) -> String {
 
 pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Value> {
     let mut body = input::object(args.data.as_deref())?;
+    input::put(&mut body, "visibility", args.visibility)?;
     if args.image.is_some() {
         body.as_object_mut().unwrap().remove("imageId");
     }

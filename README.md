@@ -144,6 +144,11 @@ Create a sandbox that stays available after each command:
 adapt sandbox create --image ubuntu:24.04 --cpu 2 --memory 2048 --wait
 ```
 
+Cloud sandboxes default to organization visibility. To keep files, terminal sessions,
+and logs accessible only to you, sign in with `adapt auth login` and pass
+`--visibility private`. Your teammates can still see the sandbox in
+`adapt sandbox list`, marked private.
+
 In the examples below, replace `SANDBOX_ID` with the ID from the response.
 
 Run a command in the sandbox:

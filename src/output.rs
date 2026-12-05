@@ -42,6 +42,7 @@ pub fn print(value: &Value, json: bool) -> Result<()> {
             "name",
             "email",
             "status",
+            "visibility",
             "role",
             "url",
             "source",

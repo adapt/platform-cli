@@ -340,6 +340,9 @@ pub struct SandboxShell {
 
 #[derive(Args)]
 pub struct SandboxCreate {
+    /// Cloud sandbox visibility. Organization is the default; private contents are creator-only
+    #[arg(long, value_parser = ["organization", "private"])]
+    pub visibility: Option<String>,
     /// Full request JSON; supplied flags override fields in it
     #[arg(long)]
     pub data: Option<String>,

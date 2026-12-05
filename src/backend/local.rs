@@ -35,6 +35,7 @@ pub struct Goblin {
 pub fn validate(args: &SandboxCreate) -> Result<()> {
     for (present, flag) in [
         (args.data.is_some(), "--data"),
+        (args.visibility.is_some(), "--visibility"),
         (args.image_id.is_some(), "--image-id"),
         (args.ttl.is_some(), "--ttl"),
         (!args.labels.is_empty(), "--label"),

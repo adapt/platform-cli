@@ -397,7 +397,10 @@ adapt files get SANDBOX_ID /app/result.bin ./result.bin
 adapt files get SANDBOX_ID /app/result.bin - > result.bin
 ```
 
-The transfer limit is 16 MiB per file.
+For local regular files larger than 16 MiB, `files put` hashes the file and streams
+it to the sandbox in 8 MiB ranges. On a brief disconnect it asks the node which
+bytes arrived and resumes there. This requires a node with large-upload support.
+Downloads and uploads from stdin have a 16 MiB limit.
 Parent directories must exist in the sandbox.
 Use `-` for the local path to read stdin or write stdout.
 The CLI writes a download to its destination file only after the transfer completes.

@@ -884,3 +884,71 @@ fn missing_default_profile_and_profile_listing_do_not_warn() {
     success(&output);
     assert!(output.stderr.is_empty(), "{:?}", output.stderr);
 }
+
+#[test]
+fn large_files_resume_at_acknowledged_bytes_and_return_full_sandbox_id() {
+    use sha2::{Digest, Sha256};
+    const CHUNK: usize = 8 * 1024 * 1024;
+    const SIZE: usize = 2 * CHUNK + 3;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("large.bin");
+    let data = vec![0x7a; SIZE];
+    std::fs::write(&path, &data).unwrap();
+    let digest = hex::encode(Sha256::digest(&data));
+    let receipt = |offset: usize| {
+        Reply::json(
+            200,
+            json!({"offset":offset,"complete":offset==SIZE,"sandboxId":ID}),
+        )
+    };
+    let server = Server::start(vec![
+        Box::new(move |r| {
+            assert_eq!(r.method, "PUT");
+            assert!(r.target.starts_with("/v1/sandboxes/11111111/file-uploads/"));
+            assert_eq!(
+                r.json(),
+                json!({"path":"/tmp/a","size":SIZE,"sha256":digest})
+            );
+            receipt(0)
+        }),
+        Box::new(move |r| {
+            assert_eq!(r.body.len(), CHUNK);
+            assert!(r.target.ends_with("/data?offset=0&length=8388608"));
+            Reply::json(
+                502,
+                json!({"error":{"code":"BACKEND_ERROR","message":"response lost"}}),
+            )
+        }),
+        Box::new(move |r| {
+            assert!(!r.target.contains("/data"));
+            receipt(CHUNK)
+        }),
+        Box::new(move |r| {
+            assert!(r.target.ends_with("/data?offset=8388608&length=8388608"));
+            assert!(r.body.iter().all(|b| *b == 0x7a));
+            receipt(2 * CHUNK)
+        }),
+        Box::new(move |r| {
+            assert_eq!(r.body, vec![0x7a; 3]);
+            receipt(SIZE)
+        }),
+    ]);
+    let result = run(
+        dir.path(),
+        &server.url,
+        &[
+            "--json",
+            "files",
+            "put",
+            "11111111",
+            path.to_str().unwrap(),
+            "/tmp/a",
+        ],
+    );
+    success(&result);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&result.stdout).unwrap(),
+        json!({"uploaded":"/tmp/a","sandboxId":ID})
+    );
+    server.finish();
+}

@@ -113,7 +113,7 @@ adapt endpoints get ENDPOINT_ID
 adapt endpoints request ENDPOINT_ID /path --new-token
 ```
 
-File transfers are limited to 16 MiB and guest parent directories must exist.
+Large regular files upload in resumable ranges. Downloads and stdin uploads are limited to 16 MiB. Guest parent directories must exist.
 Downloads refuse to overwrite local files unless `--force` is given. Hosted apps
 must listen on `0.0.0.0`. Endpoint tokens authenticate the hosted app with
 `X-Adapt-Authorization: Bearer TOKEN`; they are not Platform API credentials.

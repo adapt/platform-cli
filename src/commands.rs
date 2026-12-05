@@ -605,6 +605,13 @@ pub(crate) async fn files(api: &Api, command: FileCommand) -> Result<Value> {
             local,
             remote,
         } => {
+            if local != Path::new("-")
+                && std::fs::metadata(&local)
+                    .is_ok_and(|m| m.is_file() && m.len() > input::MAX_FILE_BYTES)
+            {
+                let id = crate::upload::put(api, &sandbox, &local, &remote).await?;
+                return Ok(json!({"uploaded":remote,"sandboxId":id}));
+            }
             let data = input::bytes(&local, input::MAX_FILE_BYTES)?;
             let response = api
                 .request(Method::PUT, &format!("/v1/sandboxes/{sandbox}/files"))?

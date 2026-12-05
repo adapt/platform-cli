@@ -12,6 +12,7 @@ mod runtime;
 mod shell;
 mod skill;
 mod stream;
+mod upload;
 
 use clap::{CommandFactory, Parser};
 use cli::Cli;

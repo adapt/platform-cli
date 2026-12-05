@@ -218,7 +218,7 @@ impl Api {
     }
 }
 
-fn read_retry_delay(error: &anyhow::Error, backoff: Duration) -> Option<Duration> {
+pub(crate) fn read_retry_delay(error: &anyhow::Error, backoff: Duration) -> Option<Duration> {
     if let Some(error) = error.downcast_ref::<ApiError>() {
         if !matches!(error.status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504) {
             return None;

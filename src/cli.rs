@@ -686,7 +686,7 @@ pub enum SessionCommand {
 
 #[derive(Subcommand)]
 pub enum ModelCommand {
-    /// List the organization's enabled models, as provider/model IDs
+    /// List the organization's enabled models with IDs prefixed by model author
     #[command(visible_alias = "ls")]
     List,
     /// List configured model providers (API keys are never returned)

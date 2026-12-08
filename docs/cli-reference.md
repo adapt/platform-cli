@@ -502,7 +502,9 @@ List the models enabled in your organization:
 adapt models list
 ```
 
-Model IDs include the provider prefix, such as `openai/gpt-5`.
+The first part of a model ID identifies its author. For example, `openai/gpt-5` is an OpenAI model.
+Use the same ID if your organization routes chat completions for that model through OpenRouter.
+
 This command requires the `modelGateway` `use` permission.
 Owners and admins have it; an API key has it only if its permissions grant it.
 

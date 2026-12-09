@@ -42,6 +42,25 @@ fn help_and_argument_validation() {
 }
 
 #[test]
+fn network_secret_rotation_sends_a_versioned_patch() {
+    let body = json!({"version": 2, "value": "new-fixture"});
+    let server = Server::start(vec![step(
+        "PATCH",
+        format!("/v1/secrets/{ID}"),
+        Some(body.clone()),
+        json!({"id":ID,"version":3}),
+    )]);
+    let dir = tempfile::tempdir().unwrap();
+    let output = run(
+        dir.path(),
+        &server.url,
+        &["secrets", "update", ID, "--data", &body.to_string()],
+    );
+    assert_eq!(success(&output)["version"], 3);
+    server.finish();
+}
+
+#[test]
 fn sandbox_creation_preserves_literals_and_idempotency() {
     let server = Server::start(vec![Box::new(|r| {
         assert_eq!(r.method, "POST");
@@ -52,7 +71,7 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
         assert!(r.headers["user-agent"].starts_with("adapt-cli/"));
         assert_eq!(
             r.json(),
-            json!({"image":"alpine:latest","cpu":2,"memoryMiB":256,"diskMiB":128,"ttlSeconds":null,"env":{"SECRET":" a=b\n$HOME "},"labels":{"team":"dev"},"variableSetIds":[ID]})
+            json!({"image":"alpine:latest","cpu":2,"memoryMiB":256,"diskMiB":128,"ttlSeconds":null,"env":{"SECRET":" a=b\n$HOME "},"labels":{"team":"dev"},"variableSetIds":[ID],"secretIds":[ORG,KEY]})
         );
         Reply::json(202, json!({"id":ID,"status":"provisioning"}))
     })]);
@@ -78,6 +97,10 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
             "team=dev",
             "--variable-set",
             ID,
+            "--secret",
+            ORG,
+            "--secret",
+            KEY,
             "--idempotency-key",
             KEY,
         ],

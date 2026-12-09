@@ -166,6 +166,13 @@ pub async fn run(cli: Cli) -> Result<u8> {
         command @ (Command::Sandbox(_) | Command::Exec(_) | Command::Execs(_) | Command::Files(_)
             | Command::Volumes(_) | Command::Endpoints(_) | Command::Images(_)) =>
             return resources(&CloudBackend(&api), command, cli.json).await,
+        Command::Secrets(command) => match command {
+            SecretCommand::List(page) => api.list("/v1/secrets", "secrets", &page, &[]).await?,
+            SecretCommand::Get { id } => api.get(&format!("/v1/secrets/{id}")).await?,
+            SecretCommand::Create(data) => api.post("/v1/secrets", &input::object(Some(&data.data))?).await?,
+            SecretCommand::Update { id, data } => api.json(Method::PATCH, &format!("/v1/secrets/{id}"), Some(&input::object(Some(&data.data))?), &[], None).await?,
+            SecretCommand::Delete { id } => delete(&api, &format!("/v1/secrets/{id}")).await?,
+        },
         Command::Env(command) => match command {
             EnvCommand::List(page) => api.list("/v1/environment-variable-sets", "sets", &page, &[]).await?,
             EnvCommand::Get { id } => api.get(&format!("/v1/environment-variable-sets/{id}")).await?,
@@ -482,6 +489,9 @@ pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Val
                 map.insert(k.clone(), json!(v));
             }
         }
+    }
+    if !args.secret.is_empty() {
+        body["secretIds"] = json!(args.secret.iter().map(Uuid::to_string).collect::<Vec<_>>());
     }
     if !args.variable_set.is_empty() {
         body["variableSetIds"] = json!(

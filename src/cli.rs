@@ -70,6 +70,9 @@ pub enum Command {
     /// Import and manage immutable images
     #[command(subcommand, visible_alias = "image")]
     Images(ImageCommand),
+    /// Manage environment and network secrets
+    #[command(subcommand, visible_alias = "secret")]
+    Secrets(SecretCommand),
     /// Manage encrypted environment variable sets
     #[command(subcommand)]
     Env(EnvCommand),
@@ -344,6 +347,9 @@ pub struct SandboxCreate {
     pub labels: Vec<(String, String)>,
     #[arg(long)]
     pub variable_set: Vec<ResourceRef>,
+    /// Attach an environment or network secret by UUID (repeatable)
+    #[arg(long)]
+    pub secret: Vec<Uuid>,
     /// Run the image's ENTRYPOINT/CMD on boot
     #[arg(long)]
     pub run_image: bool,
@@ -595,6 +601,26 @@ pub enum ImageStatus {
     Ready,
     Failed,
     Deleting,
+}
+
+#[derive(Subcommand)]
+pub enum SecretCommand {
+    #[command(visible_alias = "ls")]
+    List(Page),
+    Get {
+        id: ResourceRef,
+    },
+    /// JSON with kind (environment or network) and its fields
+    Create(Data),
+    /// JSON with the current version and changed fields
+    Update {
+        id: ResourceRef,
+        #[command(flatten)]
+        data: Data,
+    },
+    Delete {
+        id: ResourceRef,
+    },
 }
 
 #[derive(Subcommand)]

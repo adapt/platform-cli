@@ -14,6 +14,10 @@ pub fn print(value: &Value, json: bool) -> Result<()> {
         writeln!(out)?;
         return Ok(());
     }
+    print_terminal(&mut out, value)
+}
+
+fn print_terminal(mut out: impl Write, value: &Value) -> Result<()> {
     let array = value.as_array().or_else(|| {
         [
             "sandboxes",
@@ -21,6 +25,7 @@ pub fn print(value: &Value, json: bool) -> Result<()> {
             "images",
             "ingresses",
             "sets",
+            "secrets",
             "credentials",
             "connections",
             "apiKeys",
@@ -40,6 +45,7 @@ pub fn print(value: &Value, json: bool) -> Result<()> {
         let keys: Vec<&str> = [
             "id",
             "name",
+            "kind",
             "email",
             "status",
             "role",
@@ -148,6 +154,17 @@ mod tests {
         let mut out = Vec::new();
         table(&mut out, keys, rows).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn secret_list_in_a_terminal_shows_kind_and_next_page() {
+        let mut out = Vec::new();
+        let page = json!({"secrets":[{"id":"a","name":"token","kind":"network"}],"nextCursor":"a"});
+        print_terminal(&mut out, &page).unwrap();
+        let rendered = String::from_utf8(out).unwrap();
+        assert!(rendered.starts_with("ID  NAME   KIND"));
+        assert!(rendered.contains("token  network"));
+        assert!(rendered.contains("--cursor a (or use --all)"));
     }
 
     #[test]

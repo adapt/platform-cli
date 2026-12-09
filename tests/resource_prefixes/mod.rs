@@ -57,6 +57,12 @@ fn org_use_accepts_exact_ids_and_slugs_without_resolving_prefixes() {
 fn resource_commands_and_linked_ids_send_prefixes_to_the_api() {
     for (args, method, path, body) in [
         (
+            vec!["secrets", "get", "ABCDEF01"],
+            "GET",
+            "/v1/secrets/abcdef01",
+            None,
+        ),
+        (
             vec!["images", "get", "ABCDEF01"],
             "GET",
             "/v1/images/abcdef01",

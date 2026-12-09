@@ -608,18 +608,18 @@ pub enum SecretCommand {
     #[command(visible_alias = "ls")]
     List(Page),
     Get {
-        id: Uuid,
+        id: ResourceRef,
     },
     /// JSON with kind (environment or network) and its fields
     Create(Data),
     /// JSON with the current version and changed fields
     Update {
-        id: Uuid,
+        id: ResourceRef,
         #[command(flatten)]
         data: Data,
     },
     Delete {
-        id: Uuid,
+        id: ResourceRef,
     },
 }
 

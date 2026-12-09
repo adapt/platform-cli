@@ -1,7 +1,7 @@
 use crate::{
     api::{self, Api},
     auth,
-    backend::{Backend, cloud::CloudBackend, local::LocalBackend},
+    backend::{Backend, cloud::CloudBackend},
     cli::*,
     config::{self, Config, Credential, CredentialKind},
     input, mcp, output, shell, skill, stream,
@@ -24,24 +24,9 @@ use url::Url;
 use uuid::Uuid;
 
 pub async fn run(cli: Cli) -> Result<u8> {
-    if let Command::Runtime(command) = &cli.command {
-        return crate::runtime::run(command, &cli).await;
-    }
     if let Command::Skill(command) = &cli.command {
         skill::run(command, cli.json)?;
         return Ok(0);
-    }
-    // --local on logout retains its established credential-only meaning.
-    if cli.local_target && !matches!(&cli.command, Command::Auth(AuthCommand::Logout)) {
-        let state = cli.local_state_dir.clone().map(Ok).unwrap_or_else(|| {
-            config::directory(cli.config_dir.as_deref()).map(|dir| dir.join("local"))
-        })?;
-        let backend = LocalBackend::new(
-            state,
-            cli.runtime_dir.clone(),
-            Duration::from_secs(cli.timeout),
-        );
-        return resources(&backend, cli.command, cli.json).await;
     }
     let dir = config::directory(cli.config_dir.as_deref())?;
     let mut config = Config::load(&dir)?;
@@ -90,7 +75,7 @@ pub async fn run(cli: Cli) -> Result<u8> {
     });
     let token = if matches!(
         &cli.command,
-        Command::Auth(AuthCommand::Login { .. } | AuthCommand::Logout)
+        Command::Auth(AuthCommand::Login { .. } | AuthCommand::Logout { .. })
     ) {
         None
     } else {
@@ -103,7 +88,7 @@ pub async fn run(cli: Cli) -> Result<u8> {
         Duration::from_secs(cli.timeout),
     )?;
     let result = match cli.command {
-        Command::Skill(_) | Command::Runtime(_) => unreachable!("Local utility commands run before API configuration"),
+        Command::Skill(_) => unreachable!("Skill commands run before API configuration"),
         Command::Auth(AuthCommand::Login { no_browser, token_stdin }) => {
             let anonymous = Api::new(origin.clone(), None, None, api.timeout)?;
             let credential = if token_stdin {
@@ -138,8 +123,7 @@ pub async fn run(cli: Cli) -> Result<u8> {
             eprintln!("Signed in. Profile: {}", output::safe(&cli.profile));
             json!({"authenticated":true,"profile":cli.profile,"apiUrl":authenticated.origin.as_str(),"organizationId":selected,"user":identity["user"]})
         },
-        Command::Auth(AuthCommand::Logout) => {
-            let local = cli.local_target;
+        Command::Auth(AuthCommand::Logout { local }) => {
             if !same_origin { bail!("This API URL does not match the saved profile; choose that profile's API URL to log out"); }
             // ADAPT_TOKEN must never change which saved credential logout revokes.
             if let Some(credential) = saved.credential.as_ref() {

@@ -274,35 +274,6 @@ pub async fn attach(
     let (socket, _) = tokio::time::timeout(api.timeout, tokio_tungstenite::connect_async(request))
         .await
         .context("Timed out attaching to execution")??;
-    terminal(socket, Attachment {
-        after, input, tty, json_output,
-        resume: format!("Resume with `adapt execs attach {id} --after {{sequence}}` (input is never replayed)"),
-        credit: None,
-    }).await
-}
-
-pub struct Attachment {
-    pub after: u64,
-    pub input: bool,
-    pub tty: bool,
-    pub json_output: bool,
-    pub resume: String,
-    /// Goblin grants a bounded stdin window; Platform handles flow control upstream.
-    pub credit: Option<usize>,
-}
-
-pub async fn terminal<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
-    socket: tokio_tungstenite::WebSocketStream<S>,
-    attachment: Attachment,
-) -> Result<u8> {
-    let Attachment {
-        after,
-        input,
-        tty,
-        json_output,
-        resume,
-        mut credit,
-    } = attachment;
     let (mut writer, mut reader) = socket.split();
     let _raw = if tty {
         crossterm::terminal::enable_raw_mode()?;
@@ -316,65 +287,17 @@ pub async fn terminal<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     let mut stdin = tokio::io::stdin();
     let mut buffer = [0u8; 4096];
     let mut input_open = input;
-    let mut remote_input_open = true;
-    let mut pending = VecDeque::new();
-    let mut eof_pending = false;
-    let mut overflow_warned = false;
-    const MAX_PENDING_INPUT: usize = 32768;
     let mut last_sequence = after;
     let mut last_size = crossterm::terminal::size().unwrap_or((80, 24));
     let mut resize = tokio::time::interval(Duration::from_millis(250));
     loop {
-        while !pending.is_empty() && credit.is_none_or(|available| available > 0) {
-            let count = pending
-                .len()
-                .min(credit.unwrap_or(buffer.len()))
-                .min(buffer.len());
-            let bytes: Vec<u8> = pending.drain(..count).collect();
-            if let Some(available) = credit.as_mut() {
-                *available -= count;
-            }
-            writer.send(Message::Binary(bytes.into())).await?;
-        }
-        if eof_pending && pending.is_empty() {
-            eof_pending = false;
-            writer
-                .send(Message::Text(
-                    json!({"kind":"stdin_eof"}).to_string().into(),
-                ))
-                .await?;
-        }
-        // TTY input must stay readable even with no remote credit so Ctrl-]
-        // can detach. Queue at most one window and report discarded overflow.
-        let capacity = if tty {
-            buffer.len()
-        } else {
-            credit.unwrap_or(buffer.len()).min(buffer.len())
-        };
         tokio::select! {
             message = reader.next() => {
-                let Some(message) = message else { bail!("Attachment disconnected. {}", resume.replace("{sequence}", &last_sequence.to_string())); };
+                let Some(message) = message else { bail!("Attachment disconnected. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"); };
                 match message? {
                     Message::Text(text) => {
                         let data: Value = serde_json::from_str(&text)?;
                         let kind = data["kind"].as_str().unwrap_or("");
-                        if let Some(available) = credit.as_mut() {
-                            match kind {
-                                "attached" => {
-                                    *available = data["session"]["stdin_credit"].as_u64().context("Missing stdin credit")?.try_into()?;
-                                    remote_input_open &= data["session"]["stdin_closed"] != true;
-                                },
-                                "started" => *available = 32768,
-                                "stdin_consumed" => {
-                                    let bytes: usize = data["bytes"].as_u64().context("Missing stdin consumption")?.try_into()?;
-                                    *available = available.checked_add(bytes).context("Invalid stdin credit")?;
-                                },
-                                "stdin_closed" => remote_input_open = false,
-                                _ => {},
-                            }
-                            if *available > 32768 { bail!("Invalid stdin credit window"); }
-                            if !remote_input_open { pending.clear(); eof_pending = false; }
-                        }
                         match kind {
                             "error" | "rejected" => bail!("Execution failed: {}", output::safe(data["message"].as_str().unwrap_or("runtime rejected the stream"))),
                             "stdout" | "stderr" => {
@@ -397,28 +320,21 @@ pub async fn terminal<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
                         }
                     },
                     Message::Ping(bytes) => writer.send(Message::Pong(bytes)).await?,
-                    Message::Close(_) => bail!("Attachment closed before a result. {}", resume.replace("{sequence}", &last_sequence.to_string())),
+                    Message::Close(_) => bail!("Attachment closed before a result. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"),
                     _ => {},
                 }
             },
-            count = stdin.read(&mut buffer[..capacity]), if input_open && (tty || remote_input_open) && capacity > 0 => {
+            count = stdin.read(&mut buffer), if input_open => {
                 let count = count?;
                 if count == 0 {
                     input_open = false;
-                    eof_pending = remote_input_open;
+                    writer.send(Message::Text(json!({"kind":"stdin_eof"}).to_string().into())).await?;
                 } else {
                     if tty && buffer[..count].contains(&0x1d) {
                         writer.close().await?;
                         return Ok(0);
                     }
-                    if remote_input_open {
-                        let queued = count.min(MAX_PENDING_INPUT - pending.len());
-                        pending.extend(&buffer[..queued]);
-                        if queued < count && !overflow_warned {
-                            eprintln!("Input buffer full; additional input is discarded until the sandbox reads again. Ctrl-] still detaches.\r");
-                            overflow_warned = true;
-                        }
-                    }
+                    writer.send(Message::Binary(buffer[..count].to_vec().into())).await?;
                 }
             },
             _ = resize.tick(), if tty => {

@@ -28,7 +28,6 @@ For example, use `adapt org members ls` or `adapt sandbox ls --all`.
 | Command | Operations |
 | --- | --- |
 | `auth` | `login`, `status`, `logout` |
-| `runtime` | `install`, `status` (local, no login required) |
 | `skill` | `install`, `show`, `uninstall` |
 | `whoami` | Show your account, organization, and permissions |
 | `org` | `list`, `use`, `current`, `create`, `update`, `delete` |
@@ -221,109 +220,6 @@ The default sandbox expiry is one hour.
 The `--ttl` option sets expiry in seconds.
 The `--no-expiry` option disables automatic expiry.
 Shells have a maximum execution timeout of 24 hours.
-
-### Local sandboxes
-
-`adapt runtime install` downloads and verifies this CLI build's pinned Goblin
-release without starting a manager. The first supported local operation does the
-same automatically when no manager is already running. `adapt runtime
-status` is read-only: it shows the pin, path, and whether the expected binaries
-are present; installation reuse also verifies their contents.
-
-Downloads use the public runtime endpoint on `platform.adapt.com`, independently
-of cloud profiles and credentials. Archives and their manifests are checked
-against hashes embedded in the CLI. Installed files live under
-`<local-state-dir>/runtimes/<revision>/<target>/`, with private directories and
-serialized, atomic installation. Cached runtimes work offline; images may still
-need to be pulled. Linux releases require glibc 2.36 or newer and access to KVM.
-
-Installing a new release never replaces old files or restarts the manager.
-A running manager is reused without runtime ABI or persisted-state compatibility
-checks. Old release directories remain because VM records can reference them.
-`--runtime-dir` / `ADAPT_LOCAL_RUNTIME` explicitly select a manual development bundle.
-
-```sh
-adapt runtime install  # optional prefetch
-adapt sandbox sh --local --image ubuntu:24.04 -- uname -m
-adapt --local sandbox create --image ubuntu:24.04 --env EDITOR=vim --wait
-adapt --local sandbox list
-adapt --local sandbox get SANDBOX_ID
-adapt --local exec SANDBOX_ID -- /bin/sh -c 'echo "$EDITOR"'
-adapt --local exec SANDBOX_ID -it -- /bin/sh
-adapt --local sandbox stop SANDBOX_ID --wait
-adapt --local sandbox delete SANDBOX_ID
-```
-
-`--local` selects the local backend on Apple Silicon macOS or x86_64 Linux with
-KVM. `--cloud` explicitly selects Platform, which remains the default. These are
-global flags: they work before or after a subcommand and cannot be combined.
-Runtime environment variables configure the local runtime without selecting it.
-Local resource commands do not read cloud profiles or send Platform tokens.
-Unsupported operations return an error before launching a runtime; they never
-fall back to the cloud. `auth logout --local` retains its credential-removal
-meaning, and `skill` commands remain offline.
-
-| Operation | Local support |
-| --- | --- |
-| `sandbox create`, `get`, `list`, `stop`, `delete`, `wait`, `sh` | Supported |
-| `exec`, including stdin and PTY | Supported; sandbox remains after execution |
-| `sandbox start`, `usage` | Not supported yet |
-| `exec --detach`, `execs`, `files` | Not supported yet |
-| `images`, `volumes`, `endpoints`, other Platform services | Not supported yet |
-
-Local resource IDs must be full UUIDs. `sandbox list` returns all UUID-addressed
-VMs in the selected manager; `--query` filters UUID prefixes, and `--all` is
-accepted. Named VMs created outside Adapt are omitted. `--limit` and `--cursor`
-are not supported locally. Local responses expose common `id`, `status`, `cpu`,
-and `memoryMiB` fields where available, alongside Goblin's diagnostics. Goblin's
-`ready` and `busy` states both map to `running`. Local waits accept `running`,
-`stopped`, `deleted`, `failed`, or `completed`, and respect `--wait-timeout`.
-Stopping a VM ends its processes; restarting it is not implemented yet.
-
-To use a development bundle, set `--runtime-dir` or `ADAPT_LOCAL_RUNTIME`.
-The directory must contain `goblind` with `--ready-file` and `--unix-socket`
-support and a native `goblin-worker` with matching embedded firmware. The macOS
-worker must be signed with its hypervisor entitlement. Adapt discovers a running
-manager before requiring the bundle path again.
-
-State, image cache, the local token, discovery metadata, sandbox environment
-files, and `goblind.log` live in `ADAPT_CONFIG_DIR/local` (using the usual config
-directory default). Override this with `--local-state-dir` or
-`ADAPT_LOCAL_STATE_DIR`; use the same directory on subsequent commands. It must
-be private and owned by the current user. Keep the path short: Goblin's per-VM
-Unix sockets must fit the host's socket path limit. The manager runs independently
-of the terminal, listens on a private `goblind.sock` Unix socket, and uses a separate
-token. Adapt validates socket ownership and permissions before sending
-credentials; HTTP and WebSocket requests bypass proxies. Stale TCP discovery
-records are rejected. Concurrent commands reuse one manager.
-
-Local creation accepts `--image`, `--cpu`, `--memory`, `--disk`, and repeated
-`--env`. Defaults are `ubuntu:24.04`, one CPU, 1024 MiB memory, and a 2048 MiB
-writable disk. Environment values are stored in private files and applied by
-later `adapt exec` commands; execution `--env` flags override them. Names must
-match `[A-Za-z_][A-Za-z0-9_]*` and be at most 128 bytes. Goblin allows 128 variables
-and 32 KiB of names and values combined; values cannot contain NUL. Adapt checks
-these limits before creation and again after merging execution overrides. They
-are not image startup configuration. The guest can reach public internet destinations,
-with private/loopback egress blocked by Goblin's public policy. Host mounts and
-local/cloud moves are not implemented.
-
-`--wait` on create or stop waits for the requested state. `sandbox sh` always
-waits, streams stdin/output, and deletes its VM on exit, Ctrl-], stream failure,
-or handled interruption. Persistent `sandbox create` leaves the VM running until
-explicitly stopped or deleted. Local sandboxes have no daemon-enforced expiry;
-`--no-expiry` is accepted. `--data`, cloud image IDs, labels, variable sets, image
-startup commands, TTL, and idempotency keys are rejected before runtime startup.
-
-Ctrl-] remains available when the guest stops reading input. Interactive input
-queues up to 32 KiB locally; further input is discarded with a warning until the
-guest resumes reading. Piped input is backpressured without discarding bytes.
-Temporary shells have a 24-hour execution limit. An uncatchable CLI kill or failed
-cleanup can leave a VM behind; use `adapt --local sandbox list` and `delete` to
-inspect and remove it. Adapt releases completed execution sessions after the
-stream closes, retrying while Goblin processes the detach. A disconnect from a running command does not
-cancel it; its retained session remains until sandbox deletion. Local logs and
-session output do not have Platform's retained, redacted log service.
 
 ### Sandbox options
 
@@ -724,9 +620,7 @@ It does not retry this request automatically.
 
 | Setting | Option | Environment variable |
 | --- | --- | --- |
-| Backend; default: cloud | `--local` / `--cloud` | None |
-| Local runtime bundle | `--runtime-dir` | `ADAPT_LOCAL_RUNTIME` |
-| Local state directory | `--local-state-dir` | `ADAPT_LOCAL_STATE_DIR` |
+| Adapt Platform (default backend) | `--cloud` | None |
 | API origin | `--api-url` | `ADAPT_API_URL` |
 | Profile; default: `default` | `--profile` | `ADAPT_PROFILE` |
 | Organization for this request | `--org` | `ADAPT_ORG_ID` |

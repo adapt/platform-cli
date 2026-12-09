@@ -11,18 +11,9 @@ use uuid::Uuid;
     after_help = "Start here: adapt auth login\nUse --json for scripting. Run any command with --help for details.\nCore resource IDs accept full UUIDs or unambiguous hexadecimal prefixes. Auth and organization IDs require full UUIDs."
 )]
 pub struct Cli {
-    /// Use the local backend (auth logout: remove only the saved credential)
-    #[arg(long = "local", global = true, conflicts_with = "cloud_target")]
-    pub local_target: bool,
     /// Run on Adapt Platform (the default)
     #[arg(long = "cloud", global = true)]
     pub cloud_target: bool,
-    /// Directory containing goblind and goblin-worker
-    #[arg(long, global = true, env = "ADAPT_LOCAL_RUNTIME")]
-    pub runtime_dir: Option<PathBuf>,
-    /// Private local runtime state (defaults to ADAPT_CONFIG_DIR/local)
-    #[arg(long, global = true, env = "ADAPT_LOCAL_STATE_DIR")]
-    pub local_state_dir: Option<PathBuf>,
 
     /// Saved connection profile
     #[arg(long, global = true, env = "ADAPT_PROFILE", default_value = "default")]
@@ -54,9 +45,6 @@ pub enum Command {
     /// Install or remove the bundled guide for coding agents (works offline)
     #[command(subcommand)]
     Skill(SkillCommand),
-    /// Install or inspect the local sandbox runtime
-    #[command(subcommand)]
-    Runtime(RuntimeCommand),
     /// Show your effective identity and organization permissions
     Whoami,
     /// Manage organizations and choose a default
@@ -117,14 +105,6 @@ pub enum Command {
 }
 
 #[derive(Subcommand)]
-pub enum RuntimeCommand {
-    /// Download and verify this CLI's pinned runtime without starting a daemon
-    Install,
-    /// Show the pinned release and installation path without downloading
-    Status,
-}
-
-#[derive(Subcommand)]
 pub enum SkillCommand {
     /// Print the bundled skill as Markdown
     Show,
@@ -164,10 +144,11 @@ pub enum AuthCommand {
         token_stdin: bool,
     },
     /// Revoke the saved CLI session and remove its local credential
-    #[command(
-        after_help = "Use --local to remove only the saved credential when the server is unreachable."
-    )]
-    Logout,
+    Logout {
+        /// Remove only the saved credential when the server is unreachable
+        #[arg(long, conflicts_with = "cloud_target")]
+        local: bool,
+    },
     /// Verify authentication without printing credentials
     Status,
 }
@@ -290,7 +271,7 @@ pub enum SandboxCommand {
     Create(SandboxCreate),
     /// Run a login shell or command in a temporary sandbox, then delete it
     #[command(
-        after_help = "Cloud sandboxes accept all sandbox create options; local options are limited. Always waits for the sandbox to run.\nWithout COMMAND, opens an interactive login shell (requires a terminal).\nWith COMMAND, forwards stdin and streams output. Returns the remote exit code.\nThe sandbox is deleted when the shell or command exits."
+        after_help = "Accepts all sandbox create options and waits for the sandbox to run.\nWithout COMMAND, opens an interactive login shell (requires a terminal).\nWith COMMAND, forwards stdin and streams output. Returns the remote exit code.\nThe sandbox is deleted when the shell or command exits."
     )]
     Sh(SandboxShell),
     Start {

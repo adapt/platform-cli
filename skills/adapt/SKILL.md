@@ -58,7 +58,7 @@ adapt exec SANDBOX_ID --cwd /app -- /bin/sh -lc 'npm test'
 command, and deletes the sandbox and its disk when finished. Copy needed
 artifacts out before exit. Without a command it opens a login shell and requires
 a terminal. It accepts all `sandbox create` options, including environment
-variables (`--env KEY=VALUE`), encrypted sets (`--variable-set ID`), resource
+variables (`--env KEY=VALUE`), secrets (`--secret UUID`, repeatable), resource
 limits, and `--data @request.json`. Memory and disk flags use MiB; `--ttl` uses
 seconds. Sandboxes expire after one hour by default; `--no-expiry` disables expiry.
 

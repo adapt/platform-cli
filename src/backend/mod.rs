@@ -1,7 +1,6 @@
 //! Resource operations shared by CLI workflows. Implementations own transport,
 //! credentials and wire formats; unsupported capabilities fail without side effects.
 pub mod cloud;
-pub mod local;
 
 use crate::{cli::*, input::ResourceRef};
 use anyhow::{Result, bail};
@@ -52,8 +51,6 @@ pub trait Backend {
         self.unsupported("files")
     }
 
-    // Resource families can gain a local implementation independently. Commands
-    // never fall back to another backend when a capability is unavailable.
     async fn volumes(&self, _command: VolumeCommand) -> Result<Value> {
         self.unsupported("volumes")
     }

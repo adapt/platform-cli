@@ -5,23 +5,25 @@ mod cli;
 mod commands;
 mod config;
 mod input;
-mod local_runtime;
 mod mcp;
 mod output;
-mod runtime;
 mod shell;
 mod skill;
 mod stream;
 
 use clap::{CommandFactory, Parser};
-use cli::Cli;
+use cli::{AuthCommand, Cli, Command};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    // Clap checks conflicts within each command before propagating global
-    // arguments; also catch flags placed at different command levels.
-    if cli.local_target && cli.cloud_target {
+    // Clap checks conflicts before propagating global flags into subcommands.
+    if cli.cloud_target
+        && matches!(
+            cli.command,
+            Command::Auth(AuthCommand::Logout { local: true })
+        )
+    {
         Cli::command()
             .error(
                 clap::error::ErrorKind::ArgumentConflict,
@@ -42,28 +44,20 @@ fn main() -> ExitCode {
 }
 
 async fn run(cli: Cli) -> ExitCode {
-    let result = if matches!(
-        &cli.command,
-        cli::Command::Sandbox(cli::SandboxCommand::Sh(_))
-    ) {
+    let result = if matches!(&cli.command, Command::Sandbox(cli::SandboxCommand::Sh(_))) {
         // This command owns its sandbox and must finish cleanup before returning.
         commands::run(cli).await
     } else {
         // Stopping an endpoint request leaves no remote work behind.
         let remote_work = !matches!(
             &cli.command,
-            cli::Command::Endpoints(cli::EndpointCommand::Request(_))
+            Command::Endpoints(cli::EndpointCommand::Request(_))
         );
-        let local = cli.local_target;
         tokio::select! {
             result = commands::run(cli) => result,
             _ = tokio::signal::ctrl_c() => {
                 if remote_work {
-                    if local {
-                        eprintln!("\nCancelled. Local operations may continue; inspect with `adapt --local sandbox list` and use `adapt --local sandbox stop ID` to stop a VM.");
-                    } else {
-                        eprintln!("\nCancelled. Remote executions continue; use `adapt execs cancel ID` to stop one.");
-                    }
+                    eprintln!("\nCancelled. Remote executions continue; use `adapt execs cancel ID` to stop one.");
                 }
                 return ExitCode::from(130);
             }

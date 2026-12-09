@@ -112,30 +112,3 @@ Run `python3 -m unittest discover -s scripts -p '*_test.py'`. Tests cover comple
 and interrupted publication, stale runs, immutable retries, corrupt manifests,
 and packaging only the intended executable. The first public build appears
 after this workflow reaches `main` and its checks pass.
-
-
-## Pinning the local runtime
-
-`runtime-lock.json` is compiled into every CLI executable. It contains one exact
-Goblin revision and archive/manifest hashes for both
-supported runtime targets. There is no runtime `latest` lookup. Update it with:
-
-```sh
-cargo xtask pin-runtime GOBLIN_REVISION
-```
-
-The command reads the public immutable lock and verifies both archives before
-atomically changing the source pin. Review the resulting diff and run CI before
-releasing the CLI. `--base-url` supports fetching a pin from another trusted HTTPS
-mirror during development; runtime downloads still use the production endpoint.
-
-Goblin must publish both runtime bundles through Platform's `/runtime/goblin`
-route before updating the CLI pin. Publication requires Linux VM checks and Mac
-signing/notarization; Mac VM tests are separate and do not block publication.
-Development builds may use a `null` lock. Unit tests and manual `--runtime-dir`
-operation support that state; both publication jobs reject it, so a CLI with an
-unconfigured managed runtime cannot be released.
-
-Goblin owns Developer ID signing and notarization of the macOS runtime. This
-change does not add Developer ID signing to the `adapt` executable. Runtime
-upgrades do not restart managers or delete old installations automatically.

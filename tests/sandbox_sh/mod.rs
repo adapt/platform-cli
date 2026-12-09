@@ -297,7 +297,7 @@ fn interactive_preflight_rejects_missing_terminal_and_json_before_creation() {
 }
 
 #[cfg(unix)]
-pub(crate) mod unix {
+mod unix {
     use super::*;
     use std::{
         fs::File,
@@ -310,14 +310,14 @@ pub(crate) mod unix {
         time::{Duration, Instant},
     };
 
-    pub(crate) struct Terminal {
-        pub(crate) master: File,
+    struct Terminal {
+        master: File,
         slave: File,
         original: libc::termios,
     }
 
     impl Terminal {
-        pub(crate) fn new() -> Self {
+        fn new() -> Self {
             let mut master = -1;
             let mut slave = -1;
             let mut size = libc::winsize {
@@ -364,7 +364,7 @@ pub(crate) mod unix {
             }
         }
 
-        pub(crate) fn spawn(&self, mut cmd: Command) -> Child {
+        fn spawn(&self, mut cmd: Command) -> Child {
             cmd.stdin(self.slave.try_clone().unwrap())
                 .stdout(self.slave.try_clone().unwrap())
                 .stderr(Stdio::piped());
@@ -381,10 +381,6 @@ pub(crate) mod unix {
         }
 
         fn cleanup(&self) -> Exchange {
-            self.restored_then(deleted())
-        }
-
-        pub(crate) fn restored_then(&self, next: Exchange) -> Exchange {
             let slave = self.slave.try_clone().unwrap();
             let original = self.original;
             Box::new(move |socket| {
@@ -402,12 +398,12 @@ pub(crate) mod unix {
                     assert_eq!(current.c_iflag, original.c_iflag);
                     assert_eq!(current.c_oflag, original.c_oflag);
                 }
-                next(socket)
+                deleted()(socket)
             })
         }
     }
 
-    pub(crate) fn wait(mut child: Child, terminal: Option<&Terminal>) -> (i32, String) {
+    fn wait(mut child: Child, terminal: Option<&Terminal>) -> (i32, String) {
         let deadline = Instant::now() + Duration::from_secs(20);
         let mut master = terminal.map(|t| t.master.try_clone().unwrap());
         let status = loop {

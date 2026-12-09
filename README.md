@@ -86,56 +86,6 @@ Cloud sandboxes expire after one hour by default.
 Use `--ttl SECONDS` to change this time.
 Use `--no-expiry` to disable automatic expiry.
 
-### Run sandboxes locally
-
-Local sandboxes run on these systems:
-
-- Apple Silicon Macs.
-- x86-64 Linux with KVM.
-
-On first use, the CLI downloads and verifies the required local runtime.
-Local commands do not need a Platform login.
-
-Run a command in a temporary local sandbox:
-
-```sh
-adapt sandbox sh --local --image ubuntu:24.04 -- uname -m
-```
-
-Open a shell in a temporary local sandbox:
-
-```sh
-adapt sandbox sh --local
-```
-
-The CLI starts the local runtime automatically.
-It deletes the temporary sandbox when the shell or command ends.
-
-Create a local sandbox for later commands:
-
-```sh
-adapt --local sandbox create --image ubuntu:24.04 --wait
-```
-
-This sandbox stays available until you stop or delete it.
-Local sandboxes do not expire automatically.
-In the following commands, replace `SANDBOX_ID` with the ID from the response:
-
-```sh
-adapt --local sandbox list
-adapt --local exec SANDBOX_ID -- uname -m
-adapt --local sandbox delete SANDBOX_ID
-```
-
-Commands use Adapt Platform by default.
-Use `--cloud` to select Adapt Platform explicitly.
-
-To download the local runtime before use, run `adapt runtime install`.
-To show the required version and installation path, run `adapt runtime status`.
-To use a custom runtime, set `ADAPT_LOCAL_RUNTIME=/path/to/runtime/bin`.
-You can also select this directory with `--runtime-dir`.
-See [local sandbox options and limitations](docs/cli-reference.md#local-sandboxes).
-
 ## Create a sandbox
 
 Create a sandbox that stays available after each command:
@@ -174,7 +124,6 @@ adapt sandbox delete SANDBOX_ID
 ```
 
 Cloud resource commands accept a full ID or a unique ID prefix.
-Local sandbox commands require full IDs.
 
 ## Transfer files
 

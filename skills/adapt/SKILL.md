@@ -108,8 +108,10 @@ adapt models list --json
 adapt models providers --json
 ```
 
-`models list` returns the organization's enabled models; IDs include the
-provider prefix, such as `openai/gpt-5`. It needs `modelGateway` `use`
+`models list` returns the organization's enabled models. The first part of each
+model ID identifies its author, such as `openai` in `openai/gpt-5`. Use the full
+ID for chat completions through the organization's selected connection.
+Listing models requires `modelGateway` `use`
 permission, which an API key has only if granted. `models providers` lists configured
 providers without their keys. `models discover PROVIDER_ID` lists every model a
 provider offers and requires browser sign-in as an owner or admin.

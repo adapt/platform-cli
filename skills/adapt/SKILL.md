@@ -81,6 +81,16 @@ Detaching from an execution does not cancel it. Ctrl-] detaches an interactive
 terminal; in `sandbox sh` this also triggers sandbox deletion. Retained logs are
 redacted by Platform, while live WebSocket output is unredacted.
 
+## Private networks
+
+Use `adapt networks create NAME` to create a private network and
+`adapt networks list --all` to find its full UUID. Pass `--network NETWORK_ID`
+to `sandbox create` or `sandbox sh`. Peers use the `internalDnsName` shown by
+`sandbox get` to reach a listening TCP service. Add `--no-public-egress` to
+block public internet access from the sandbox. Use `adapt networks sandboxes
+NETWORK_ID --all` to list members and `adapt networks delete NETWORK_ID` to
+remove an empty network.
+
 ## Files and hosted apps
 
 ```sh

@@ -28,6 +28,8 @@ fn help_and_argument_validation() {
         vec!["sandbox", "create", "--cpu", "0"],
         vec!["sandbox", "create", "--image", "alpine", "--image-id", ID],
         vec!["exec", ID],
+        vec!["networks", "get", "a8f7"],
+        vec!["sandbox", "create", "--network", "a8f7"],
         vec!["volumes", "quota", ID],
         vec!["sandbox", "usage", ID, "--hours", "6"],
         vec!["endpoints", "bind", ID, ID, "--port", "0"],
@@ -88,30 +90,73 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
 }
 
 #[test]
-fn follows_pages_and_retains_json_envelope() {
-    let server = Server::start(vec![
-        step(
-            "GET",
-            "/v1/sandboxes?limit=2".into(),
-            None,
-            json!({"sandboxes":[{"id":ID}],"nextCursor":KEY}),
-        ),
-        step(
-            "GET",
-            format!("/v1/sandboxes?limit=2&cursor={KEY}"),
-            None,
-            json!({"sandboxes":[{"id":ORG}],"nextCursor":null}),
-        ),
-    ]);
+fn blocking_public_egress_keeps_private_membership_and_clears_public_grants() {
     let dir = tempfile::tempdir().unwrap();
-    let result = success(&run(
+    let policy = json!({"network": {
+        "internal": {"networkId": ID}, "egress": "allowlist", "dns": "1.1.1.1",
+        "hostnames": [{"hostname": "example.org", "port": 443}],
+        "allow": [{"address": "8.8.8.8", "port": 53, "protocol": "udp"}]
+    }})
+    .to_string();
+    let server = Server::start(vec![step(
+        "POST",
+        "/v1/sandboxes".into(),
+        Some(
+            json!({"network": {"internal": {"networkId": ID}, "egress": "allowlist", "allow": [], "dns": null}}),
+        ),
+        json!({"id": KEY}),
+    )]);
+    success(&run(
         dir.path(),
         &server.url,
-        &["sandbox", "list", "--limit", "2", "--all"],
+        &["sandbox", "create", "--data", &policy, "--no-public-egress"],
     ));
-    assert_eq!(result["sandboxes"].as_array().unwrap().len(), 2);
-    assert!(result["nextCursor"].is_null());
     server.finish();
+}
+
+#[test]
+fn follows_pages_and_retains_json_envelope() {
+    let dir = tempfile::tempdir().unwrap();
+    for (args, path, field) in [
+        (
+            vec!["sandbox", "list"],
+            "/v1/sandboxes".to_string(),
+            "sandboxes",
+        ),
+        (
+            vec!["network", "ls"],
+            "/v1/networks".to_string(),
+            "networks",
+        ),
+        (
+            vec!["networks", "sandboxes", ID],
+            format!("/v1/networks/{ID}/sandboxes"),
+            "sandboxes",
+        ),
+    ] {
+        let server = Server::start(vec![
+            step(
+                "GET",
+                format!("{path}?limit=2"),
+                None,
+                json!({field:[{"id":ID}],"nextCursor":KEY}),
+            ),
+            step(
+                "GET",
+                format!("{path}?limit=2&cursor={KEY}"),
+                None,
+                json!({field:[{"id":ORG}],"nextCursor":null}),
+            ),
+        ]);
+        let mut args = args;
+        args.extend(["--limit", "2", "--all"]);
+        let output = success(&run(dir.path(), &server.url, &args));
+        assert_eq!(
+            output,
+            json!({field: [{"id":ID}, {"id":ORG}], "nextCursor":null})
+        );
+        server.finish();
+    }
 }
 
 #[test]
@@ -178,6 +223,30 @@ fn named_commands_match_platform_resource_contracts() {
             "POST",
             format!("/v1/sandboxes/{ID}/start"),
             Some(json!({})),
+        ),
+        (
+            vec!["networks", "create", "PR preview"],
+            "POST",
+            "/v1/networks".into(),
+            Some(json!({"name":"PR preview"})),
+        ),
+        (
+            vec!["networks", "get", ID],
+            "GET",
+            format!("/v1/networks/{ID}"),
+            None,
+        ),
+        (
+            vec!["networks", "rename", ID, "New name"],
+            "PATCH",
+            format!("/v1/networks/{ID}"),
+            Some(json!({"name":"New name"})),
+        ),
+        (
+            vec!["networks", "delete", ID],
+            "DELETE",
+            format!("/v1/networks/{ID}"),
+            None,
         ),
         (
             vec!["volumes", "quota", ID, "--unlimited"],

@@ -18,6 +18,7 @@ pub fn print(value: &Value, json: bool) -> Result<()> {
         [
             "sandboxes",
             "volumes",
+            "networks",
             "images",
             "ingresses",
             "sets",

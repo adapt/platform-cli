@@ -99,6 +99,33 @@ impl Backend for CloudBackend<'_> {
     async fn volumes(&self, command: VolumeCommand) -> Result<Value> {
         commands::volumes(self.0, command).await
     }
+    async fn networks(&self, command: NetworkCommand) -> Result<Value> {
+        let path = "/v1/networks";
+        let api = self.0;
+        match command {
+            NetworkCommand::List(page) => api.list(path, "networks", &page, &[]).await,
+            NetworkCommand::Create { name } => api.post(path, &json!({"name": name})).await,
+            NetworkCommand::Get { id } => api.get(&format!("{path}/{id}")).await,
+            NetworkCommand::Rename { id, name } => {
+                api.json(
+                    Method::PATCH,
+                    &format!("{path}/{id}"),
+                    Some(&json!({"name": name})),
+                    &[],
+                    None,
+                )
+                .await
+            }
+            NetworkCommand::Sandboxes { id, page } => {
+                api.list(&format!("{path}/{id}/sandboxes"), "sandboxes", &page, &[])
+                    .await
+            }
+            NetworkCommand::Delete { id } => {
+                api.json(Method::DELETE, &format!("{path}/{id}"), None, &[], None)
+                    .await
+            }
+        }
+    }
     async fn images(&self, command: ImageCommand, json: bool) -> Result<u8> {
         if let ImageCommand::List(args) = command {
             return commands::list_images(self.0, args, json).await;

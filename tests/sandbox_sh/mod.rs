@@ -95,7 +95,7 @@ fn one_off_forwards_creation_options_literal_argv_and_stdin_then_waits_for_clean
             assert_eq!(r.headers["idempotency-key"], KEY);
             assert_eq!(
                 r.json(),
-                json!({"image":"alpine","cpu":2,"memoryMiB":512,"diskMiB":1024,"ttlSeconds":60,"env":{"A":"b"},"labels":{"task":"test"},"variableSetIds":[ORG],"startup":{"mode":"image"},"network":{"egress":"open","allow":[]}})
+                json!({"image":"alpine","cpu":2,"memoryMiB":512,"diskMiB":1024,"ttlSeconds":60,"env":{"A":"b"},"labels":{"task":"test"},"variableSetIds":[ORG],"startup":{"mode":"image"},"network":{"egress":"open","allow":[],"internal":{"networkId":KEY}}})
             );
             Reply::json(202, json!({"id":ID}))
         })),
@@ -147,6 +147,8 @@ fn one_off_forwards_creation_options_literal_argv_and_stdin_then_waits_for_clean
         "task=test",
         "--variable-set",
         ORG,
+        "--network",
+        KEY,
         "--run-image",
         "--wait",
         "--idempotency-key",

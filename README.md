@@ -123,7 +123,19 @@ Delete the sandbox when you no longer need it:
 adapt sandbox delete SANDBOX_ID
 ```
 
-Cloud resource commands accept a full ID or a unique ID prefix.
+Sandbox commands accept a full sandbox ID or a unique ID prefix.
+
+## Connect sandboxes privately
+
+```sh
+adapt networks create preview
+adapt sandbox create --network NETWORK_ID --no-public-egress --wait
+adapt sandbox sh --network NETWORK_ID
+```
+
+Use the full network UUID returned by the first command. From the shell, you
+can connect to a service in the other sandbox using its `internalDnsName` and
+listening port. [Private network commands](docs/cli-reference.md#private-networks)
 
 ## Transfer files
 

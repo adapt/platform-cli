@@ -8,6 +8,7 @@ Replace example names such as `SANDBOX_ID` and `EXEC_ID` with your resource IDs.
 - [Coding agent guide](#coding-agent-guide)
 - [Sandboxes and executions](#sandboxes-and-executions)
 - [Files](#files)
+- [Private networks](#private-networks)
 - [Hosted applications](#hosted-applications)
 - [Images and environment variables](#images-and-environment-variables)
 - [Models](#models)
@@ -38,6 +39,7 @@ For example, use `adapt org members ls` or `adapt sandbox ls --all`.
 | `execs` | `get`, `cancel`, `logs`, `attach` |
 | `files` | `put`, `get` |
 | `volumes` | `list`, `get`, `create`, `quota`, `delete` |
+| `networks` | `list`, `create`, `get`, `rename`, `sandboxes`, `delete` |
 | `endpoints` | `list`, `get`, `create`, `access`, `bind`, `unbind`, `token`, `revoke-tokens`, `request`, `delete` |
 | `images` | `list`, `get`, `import`, `pull`, `wait`, `delete` |
 | `env` | `list`, `get`, `create`, `update`, `delete` |
@@ -299,6 +301,31 @@ Use `-` for the local path to read stdin or write stdout.
 The CLI writes a download to its destination file only after the transfer completes.
 To replace an existing local file, add `--force`.
 
+## Private networks
+
+Create a network, then pass its full UUID to each sandbox that should join it.
+The network belongs to the selected organization.
+
+```sh
+adapt networks create preview
+adapt networks list --all
+adapt sandbox create --network NETWORK_ID --no-public-egress --wait
+adapt sandbox sh --network NETWORK_ID
+adapt networks sandboxes NETWORK_ID --all
+```
+
+Inside that shell, use the other sandbox's `internalDnsName` from
+`adapt sandbox get SANDBOX_ID` and the port its service listens on. Members can
+reach TCP services bound to a peer's network interface. Joining a network keeps
+the sandbox's existing public egress policy. Add `--no-public-egress` to block
+outbound public traffic and public DNS, including any grants supplied in
+`--data`. Private DNS and peer connections still work on the network.
+
+Use `adapt networks get NETWORK_ID` to inspect the network or
+`adapt networks rename NETWORK_ID NAME` to rename it. After deleting its
+sandboxes, run `adapt networks delete NETWORK_ID`. Both `networks list` and
+`networks sandboxes` accept `--limit`, `--cursor`, and `--all`.
+
 ## Hosted applications
 
 Configure the application to listen on `0.0.0.0` inside the sandbox.
@@ -450,6 +477,7 @@ Waits and log reconnects use the resolved full ID.
 Use full IDs in scripts.
 The Platform API must support resource ID prefixes.
 
+Network commands and `sandbox create --network` require the full network UUID.
 Authentication and organization commands require exact identifiers.
 This includes `--org`, members, invitations, keys, and sessions.
 `org use` accepts a full organization ID or an exact slug.

@@ -54,6 +54,9 @@ pub trait Backend {
     async fn volumes(&self, _command: VolumeCommand) -> Result<Value> {
         self.unsupported("volumes")
     }
+    async fn networks(&self, _command: NetworkCommand) -> Result<Value> {
+        self.unsupported("networks")
+    }
     async fn images(&self, _command: ImageCommand, _json: bool) -> Result<u8> {
         self.unsupported("images")
     }

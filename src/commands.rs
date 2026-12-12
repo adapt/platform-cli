@@ -164,7 +164,7 @@ pub async fn run(cli: Cli) -> Result<u8> {
             OrgCommand::Invitations(command) => invitations(&api, command).await?,
         },
         command @ (Command::Sandbox(_) | Command::Exec(_) | Command::Execs(_) | Command::Files(_)
-            | Command::Volumes(_) | Command::Endpoints(_) | Command::Images(_)) =>
+            | Command::Volumes(_) | Command::Networks(_) | Command::Endpoints(_) | Command::Images(_)) =>
             return resources(&CloudBackend(&api), command, cli.json).await,
         Command::Env(command) => match command {
             EnvCommand::List(page) => api.list("/v1/environment-variable-sets", "sets", &page, &[]).await?,
@@ -263,6 +263,7 @@ async fn resources(backend: &impl Backend, command: Command, json: bool) -> Resu
         Command::Execs(command) => return backend.executions(command, json).await,
         Command::Files(command) => backend.files(command).await?,
         Command::Volumes(command) => backend.volumes(command).await?,
+        Command::Networks(command) => backend.networks(command).await?,
         Command::Images(command) => return backend.images(command, json).await,
         Command::Endpoints(command) => return backend.endpoints(command, json).await,
         _ => return backend.unsupported("This command"),
@@ -469,6 +470,26 @@ pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Val
     input::put(&mut body, "ttlSeconds", args.ttl)?;
     if args.no_expiry {
         body["ttlSeconds"] = Value::Null;
+    }
+    if args.network.is_some() || args.no_public_egress {
+        if body["network"].is_null() {
+            body["network"] = json!({});
+        }
+        let policy = body["network"]
+            .as_object_mut()
+            .context("network must be a JSON object")?;
+        if let Some(id) = args.network {
+            policy.insert("internal".into(), json!({"networkId": id.to_string()}));
+        }
+        if args.no_public_egress {
+            // A fully disabled interface is already more restrictive.
+            if policy.get("egress").and_then(Value::as_str) != Some("none") {
+                policy.insert("egress".into(), json!("allowlist"));
+            }
+            policy.insert("allow".into(), json!([]));
+            policy.remove("hostnames");
+            policy.insert("dns".into(), Value::Null);
+        }
     }
     for (field, pairs) in [("env", &args.env), ("labels", &args.labels)] {
         if !pairs.is_empty() {

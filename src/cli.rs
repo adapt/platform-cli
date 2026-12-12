@@ -475,13 +475,6 @@ pub enum NetworkCommand {
     Get { id: Uuid },
     /// Change a network's name
     Rename { id: Uuid, name: String },
-    /// List sandboxes attached to a network, including stopped sandboxes
-    #[command(visible_alias = "members")]
-    Sandboxes {
-        id: Uuid,
-        #[command(flatten)]
-        page: Page,
-    },
     /// Delete an empty network
     Delete { id: Uuid },
 }

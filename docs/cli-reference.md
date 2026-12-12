@@ -39,7 +39,7 @@ For example, use `adapt org members ls` or `adapt sandbox ls --all`.
 | `execs` | `get`, `cancel`, `logs`, `attach` |
 | `files` | `put`, `get` |
 | `volumes` | `list`, `get`, `create`, `quota`, `delete` |
-| `networks` | `list`, `create`, `get`, `rename`, `sandboxes`, `delete` |
+| `networks` | `list`, `create`, `get`, `rename`, `delete` |
 | `endpoints` | `list`, `get`, `create`, `access`, `bind`, `unbind`, `token`, `revoke-tokens`, `request`, `delete` |
 | `images` | `list`, `get`, `import`, `pull`, `wait`, `delete` |
 | `env` | `list`, `get`, `create`, `update`, `delete` |
@@ -311,7 +311,6 @@ adapt networks create preview
 adapt networks list --all
 adapt sandbox create --network NETWORK_ID --no-public-egress --wait
 adapt sandbox sh --network NETWORK_ID
-adapt networks sandboxes NETWORK_ID --all
 ```
 
 Inside that shell, use the other sandbox's `internalDnsName` from
@@ -323,8 +322,8 @@ outbound public traffic and public DNS, including any grants supplied in
 
 Use `adapt networks get NETWORK_ID` to inspect the network or
 `adapt networks rename NETWORK_ID NAME` to rename it. After deleting its
-sandboxes, run `adapt networks delete NETWORK_ID`. Both `networks list` and
-`networks sandboxes` accept `--limit`, `--cursor`, and `--all`.
+sandboxes, run `adapt networks delete NETWORK_ID`. The `networks list` command
+accepts `--limit`, `--cursor`, and `--all`.
 
 ## Hosted applications
 

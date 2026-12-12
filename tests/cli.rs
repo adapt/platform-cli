@@ -118,21 +118,8 @@ fn blocking_public_egress_keeps_private_membership_and_clears_public_grants() {
 fn follows_pages_and_retains_json_envelope() {
     let dir = tempfile::tempdir().unwrap();
     for (args, path, field) in [
-        (
-            vec!["sandbox", "list"],
-            "/v1/sandboxes".to_string(),
-            "sandboxes",
-        ),
-        (
-            vec!["network", "ls"],
-            "/v1/networks".to_string(),
-            "networks",
-        ),
-        (
-            vec!["networks", "sandboxes", ID],
-            format!("/v1/networks/{ID}/sandboxes"),
-            "sandboxes",
-        ),
+        (vec!["sandbox", "list"], "/v1/sandboxes", "sandboxes"),
+        (vec!["network", "ls"], "/v1/networks", "networks"),
     ] {
         let server = Server::start(vec![
             step(

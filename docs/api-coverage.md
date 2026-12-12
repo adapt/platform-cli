@@ -5,8 +5,8 @@ auth integrations. The `query` filter on `GET /v1/sandboxes` and the `name` and 
 filters on `GET /v1/images` come from platform `2396647`. `GET /v1/sandboxes/{id}/usage`
 comes from platform `d3b6c77`. The model routes come from platform `8747699`.
 Platform removed the external-tool gateway in [PR #308](https://github.com/adapt/platform/pull/308).
-Every resource operation has a named command, except model provider writes (`POST`, `PUT`,
-and `DELETE` on `/v1/model-gateway/providers`); configure providers in the Platform dashboard.
+Use the Platform dashboard for model provider writes (`POST`, `PUT`, and `DELETE`
+on `/v1/model-gateway/providers`).
 `adapt api METHOD PATH` also exposes same-origin JSON requests for less common account operations.
 
 `{id}` denotes the corresponding resource ID. Writes requiring an idempotency key receive
@@ -43,7 +43,6 @@ one from the CLI, or reuse the UUID supplied with `--idempotency-key`.
 | `POST /v1/networks` | `networks create NAME` |
 | `GET /v1/networks/{id}` | `networks get ID` |
 | `PATCH /v1/networks/{id}` | `networks rename ID NAME` |
-| `GET /v1/networks/{id}/sandboxes` | `networks sandboxes ID` |
 | `DELETE /v1/networks/{id}` | `networks delete ID` |
 | `POST /v1/ingresses` | `endpoints create NAME` |
 | `GET /v1/ingresses` | `endpoints list` |

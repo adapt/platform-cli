@@ -87,9 +87,8 @@ Use `adapt networks create NAME` to create a private network and
 `adapt networks list --all` to find its full UUID. Pass `--network NETWORK_ID`
 to `sandbox create` or `sandbox sh`. Peers use the `internalDnsName` shown by
 `sandbox get` to reach a listening TCP service. Add `--no-public-egress` to
-block public internet access from the sandbox. Use `adapt networks sandboxes
-NETWORK_ID --all` to list members and `adapt networks delete NETWORK_ID` to
-remove an empty network.
+block public internet access from the sandbox. Use `adapt networks delete NETWORK_ID`
+to remove an empty network.
 
 ## Files and hosted apps
 

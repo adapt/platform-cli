@@ -39,6 +39,12 @@ one from the CLI, or reuse the UUID supplied with `--idempotency-key`.
 | `GET /v1/volumes/{id}` | `volumes get ID` |
 | `PUT /v1/volumes/{id}/quota` | `volumes quota ID` |
 | `DELETE /v1/volumes/{id}` | `volumes delete ID` |
+| `GET /v1/networks` | `networks list` |
+| `POST /v1/networks` | `networks create NAME` |
+| `GET /v1/networks/{id}` | `networks get ID` |
+| `PATCH /v1/networks/{id}` | `networks rename ID NAME` |
+| `GET /v1/networks/{id}/sandboxes` | `networks sandboxes ID` |
+| `DELETE /v1/networks/{id}` | `networks delete ID` |
 | `POST /v1/ingresses` | `endpoints create NAME` |
 | `GET /v1/ingresses` | `endpoints list` |
 | `GET /v1/ingresses/{id}` | `endpoints get ID` |

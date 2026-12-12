@@ -8,7 +8,7 @@ use uuid::Uuid;
     name = "adapt",
     version,
     about = "Adapt Platform CLI",
-    after_help = "Start here: adapt auth login\nUse --json for scripting. Run any command with --help for details.\nCore resource IDs accept full UUIDs or unambiguous hexadecimal prefixes. Auth and organization IDs require full UUIDs."
+    after_help = "Start here: adapt auth login\nUse --json for scripting. Run any command with --help for details.\nCore resource IDs accept full UUIDs or unambiguous hexadecimal prefixes. Network, auth and organization IDs require full UUIDs."
 )]
 pub struct Cli {
     /// Run on Adapt Platform (the default)
@@ -64,6 +64,9 @@ pub enum Command {
     /// Manage persistent volumes
     #[command(subcommand, visible_alias = "volume")]
     Volumes(VolumeCommand),
+    /// Manage private sandbox networks
+    #[command(subcommand, visible_alias = "network")]
+    Networks(NetworkCommand),
     /// Reserve URLs and bind them to sandboxes
     #[command(subcommand, visible_alias = "endpoint")]
     Endpoints(EndpointCommand),
@@ -344,6 +347,12 @@ pub struct SandboxCreate {
     pub labels: Vec<(String, String)>,
     #[arg(long)]
     pub variable_set: Vec<ResourceRef>,
+    /// Join this private network (full UUID)
+    #[arg(long, value_name = "NETWORK_ID")]
+    pub network: Option<Uuid>,
+    /// Block outbound public traffic and public DNS while allowing private network connections
+    #[arg(long)]
+    pub no_public_egress: bool,
     /// Run the image's ENTRYPOINT/CMD on boot
     #[arg(long)]
     pub run_image: bool,
@@ -453,6 +462,28 @@ pub enum VolumeCommand {
     Delete {
         id: ResourceRef,
     },
+}
+
+#[derive(Subcommand)]
+pub enum NetworkCommand {
+    /// List networks in the selected organization
+    #[command(visible_alias = "ls")]
+    List(Page),
+    /// Create a private network
+    Create { name: String },
+    /// Show a network by its full UUID
+    Get { id: Uuid },
+    /// Change a network's name
+    Rename { id: Uuid, name: String },
+    /// List sandboxes attached to a network, including stopped sandboxes
+    #[command(visible_alias = "members")]
+    Sandboxes {
+        id: Uuid,
+        #[command(flatten)]
+        page: Page,
+    },
+    /// Delete an empty network
+    Delete { id: Uuid },
 }
 
 #[derive(Clone, Copy, ValueEnum)]

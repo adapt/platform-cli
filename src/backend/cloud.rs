@@ -116,10 +116,6 @@ impl Backend for CloudBackend<'_> {
                 )
                 .await
             }
-            NetworkCommand::Sandboxes { id, page } => {
-                api.list(&format!("{path}/{id}/sandboxes"), "sandboxes", &page, &[])
-                    .await
-            }
             NetworkCommand::Delete { id } => {
                 api.json(Method::DELETE, &format!("{path}/{id}"), None, &[], None)
                     .await

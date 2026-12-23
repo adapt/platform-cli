@@ -232,7 +232,9 @@ async fn create(api: &Api, path: &str, body: Value, creation: Creation) -> Resul
         .to_string();
     api.json(Method::POST, path, Some(&body), &[], Some(&key))
         .await
-        .context("Creation failed")
+        .with_context(|| {
+            format!("Creation failed; retry the same inputs with --idempotency-key {key}")
+        })
 }
 
 async fn resources(backend: &impl Backend, command: Command, json: bool) -> Result<u8> {
@@ -623,7 +625,7 @@ pub(crate) async fn files(api: &Api, command: FileCommand) -> Result<Value> {
                 .transpose()?
                 .or_else(|| sandbox.uuid())
                 .context("File upload response is missing the resolved sandbox ID")?;
-            api::response_bytes(response).await?;
+            api::checked(response).await?;
             Ok(json!({"uploaded":remote,"sandboxId":id.to_string()}))
         }
         FileCommand::Get {

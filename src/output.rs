@@ -112,18 +112,6 @@ pub fn table(out: &mut impl Write, keys: &[&str], rows: &[Value]) -> io::Result<
     Ok(())
 }
 
-/// Remove identifiers echoed by Platform in diagnostics, leaving command output untouched.
-pub fn redact_ids(text: &str, ids: &[Option<&str>]) -> String {
-    let mut text = text.to_owned();
-    for &id in ids.iter().flatten() {
-        // An execution lookup prefix can be a single character.
-        if uuid::Uuid::try_parse(id).is_ok() {
-            text = text.replace(id, "[redacted]");
-        }
-    }
-    text
-}
-
 pub fn safe(text: &str) -> String {
     text.chars()
         .flat_map(|c| {

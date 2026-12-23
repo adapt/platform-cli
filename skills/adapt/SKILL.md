@@ -78,8 +78,8 @@ adapt sandbox delete SANDBOX_ID
 ```
 
 Detaching from an execution does not cancel it. Ctrl-] detaches an interactive
-terminal; in `sandbox sh` this also triggers sandbox deletion. Retained logs are
-redacted by Platform, while live WebSocket output is unredacted.
+terminal and `exec` prints a command to reattach. In `sandbox sh`, Ctrl-] triggers
+sandbox deletion. Platform redacts retained logs. Live WebSocket output is unredacted.
 
 ## Private networks
 
@@ -148,9 +148,9 @@ JSON API reads retry transient connection and gateway failures with backoff,
 honoring `Retry-After` within the original `--timeout` budget. Readiness waits keep
 their overall deadline. Authentication errors and invalid JSON fail immediately.
 
-The CLI generates idempotency keys silently. To retry a creation or execution
-request safely, pass `--idempotency-key UUID` on the first request and reuse
-the same UUID and inputs if the response is lost. Mutations are not
+The CLI generates idempotency keys silently. If a creation response is lost,
+retry with the same inputs and the `--idempotency-key UUID` shown on stderr.
+Scripts can supply their own UUID on the first request. Mutations are not
 automatically retried. `--wait` waits for readiness; an accepted asynchronous
 operation is not necessarily complete. For endpoints without a dedicated
 command, `adapt api METHOD /v1/PATH --data @request.json` uses the same profile

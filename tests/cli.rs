@@ -663,6 +663,122 @@ fn exec_forwards_only_remote_output_and_exit_code() {
 }
 
 #[test]
+fn exec_recovered_attachment_stays_quiet() {
+    let server = Server::start(vec![
+        step(
+            "POST",
+            format!("/v1/sandboxes/{ID}/exec"),
+            None,
+            json!({"id":KEY}),
+        ),
+        Box::new(|_| Reply::json(502, json!({"message":"Not ready"}))),
+        step(
+            "GET",
+            format!("/v1/execs/{KEY}"),
+            None,
+            json!({"id":KEY,"status":"exited"}),
+        ),
+        Box::new(|r| {
+            assert_eq!(r.target, format!("/v1/execs/{KEY}/events?cursor=0"));
+            Reply::bytes(
+                "text/event-stream",
+                b"event: exit\ndata: {\"status\":\"exited\",\"exitCode\":0}\n\n".to_vec(),
+            )
+        }),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(dir.path(), &server.url, &["exec", ID, "-i", "--", "true"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(out.stdout.is_empty());
+    assert!(out.stderr.is_empty());
+    server.finish();
+}
+
+#[test]
+fn exec_attachment_failure_reports_the_execution_to_resume() {
+    let server = Server::start(vec![
+        step(
+            "POST",
+            format!("/v1/sandboxes/{ID}/exec"),
+            None,
+            json!({"id":KEY}),
+        ),
+        Box::new(|r| {
+            assert!(r.target.starts_with(&format!("/v1/execs/{KEY}/stream?")));
+            Reply::json(403, json!({"message":"Forbidden"}))
+        }),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(dir.path(), &server.url, &["exec", ID, "-i", "--", "cat"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(stderr.contains("403"), "{stderr}");
+    assert!(
+        stderr.contains(&format!("adapt execs attach {KEY}")),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("--idempotency-key"), "{stderr}");
+    server.finish();
+}
+
+#[cfg(unix)]
+#[test]
+fn exec_ctrl_c_reports_the_pending_key_or_the_running_execution() {
+    use std::{io::Read, process::Stdio, sync::mpsc};
+    for started in [false, true] {
+        let (pid_tx, pid_rx) = mpsc::channel::<u32>();
+        let mut steps = vec![];
+        if started {
+            steps.push(http(step(
+                "POST",
+                format!("/v1/sandboxes/{ID}/exec"),
+                None,
+                json!({"id":KEY}),
+            )));
+        }
+        steps.push(Box::new(move |mut socket| {
+            let request = read_request(&mut socket);
+            let pid = pid_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            // Signal only once the CLI is awaiting the POST or the log stream.
+            assert_eq!(unsafe { libc::kill(pid as i32, libc::SIGINT) }, 0);
+            let _ = socket.read(&mut [0]);
+            request
+        }));
+        let server = Server::script(steps);
+        let dir = tempfile::tempdir().unwrap();
+        let child = command(dir.path(), &server.url)
+            .env("ADAPT_TOKEN", "test-token")
+            .env("ADAPT_ORG_ID", ORG)
+            .args(["exec", ID, "--", "sleep", "30"])
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        pid_tx.send(child.id()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        let requests = server.finish();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(130), "{stderr}");
+        if started {
+            assert!(
+                stderr.contains(&format!("adapt execs cancel {KEY}")),
+                "{stderr}"
+            );
+            assert!(!stderr.contains("--idempotency-key"), "{stderr}");
+        } else {
+            let key = &requests[0].headers["idempotency-key"];
+            assert!(
+                stderr.contains(&format!("--idempotency-key {key}")),
+                "{stderr}"
+            );
+        }
+    }
+}
+
+#[test]
 fn exec_uses_argv_and_reconnects_logs_without_replaying_output() {
     let server = Server::start(vec![
         step(

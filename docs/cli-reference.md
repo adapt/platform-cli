@@ -264,9 +264,11 @@ Use these options to change its behavior:
 | `--stdin` or `-i` | Send stdin through a live WebSocket connection |
 | `--tty` or `-t` | Create an interactive terminal and enable stdin |
 
-In terminal mode, Ctrl-] disconnects and Ctrl-C goes to the remote terminal.
-Outside terminal mode, Ctrl-C disconnects and exits with code 130.
-The remote execution continues after the CLI closes.
+Disconnecting leaves the remote command running.
+In terminal mode, Ctrl-C goes to the remote terminal.
+Ctrl-] disconnects and prints a command to reattach.
+Outside terminal mode, Ctrl-C disconnects, prints a command to cancel the execution, and exits with code 130.
+If the live connection fails, the CLI prints recovery instructions with the execution ID on stderr.
 
 ```sh
 adapt execs get EXEC_ID
@@ -563,8 +565,9 @@ When you receive a reset event, request current resource data again.
 An idempotency key identifies a request so that a retry does not create the resource again.
 Sandbox, volume, endpoint, image, image pull, and execution creation require an idempotency UUID.
 The CLI generates a key silently by default.
-If you might need to retry, supply your own UUID on the first request.
-If you lose the response, repeat the command with the same UUID and inputs.
+If the response is lost and the request may have succeeded, the CLI prints the key on stderr.
+Retry with the same inputs and the same key to avoid creating a duplicate.
+For scripts, supply and save your own UUID on the first request.
 
 ```sh
 adapt sandbox create --image ubuntu:24.04 --idempotency-key YOUR_UUID

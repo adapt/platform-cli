@@ -483,8 +483,52 @@ mod unix {
                 Some(&terminal),
             );
             assert_eq!(code, if detach { 0 } else { 9 }, "{stderr}");
+            assert!(!stderr.contains("adapt execs attach"), "{stderr}");
             server.finish();
         }
+    }
+
+    #[test]
+    fn exec_ctrl_bracket_reports_how_to_resume_the_terminal() {
+        let terminal = Terminal::new();
+        let mut master = terminal.master.try_clone().unwrap();
+        let server = Server::script(vec![
+            http(step(
+                "POST",
+                format!("/v1/sandboxes/{ID}/exec"),
+                None,
+                json!({"id":KEY}),
+            )),
+            websocket(move |mut ws| {
+                ws.send(Message::Text(
+                    json!({"kind":"stdout","sequence":5,"data_base64":"eA=="})
+                        .to_string()
+                        .into(),
+                ))
+                .unwrap();
+                // Wait for the terminal to display the byte before detaching.
+                let deadline = Instant::now() + Duration::from_secs(5);
+                while !matches!(master.read(&mut [0]), Ok(1)) {
+                    assert!(Instant::now() < deadline, "No terminal output");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                master.write_all(&[0x1d]).unwrap();
+                assert!(matches!(ws.read().unwrap(), Message::Close(_)));
+            }),
+        ]);
+        let dir = tempfile::tempdir().unwrap();
+        let mut cmd = command(dir.path(), &server.url);
+        cmd.env("ADAPT_TOKEN", "test-token")
+            .env("ADAPT_ORG_ID", ORG)
+            .args(["exec", ID, "-it", "--", "/bin/sh"]);
+        let child = terminal.spawn(cmd);
+        let (code, stderr) = wait(child, None);
+        assert_eq!(code, 0, "{stderr}");
+        assert!(
+            stderr.contains(&format!("adapt execs attach {KEY} --after 5 -it")),
+            "{stderr}"
+        );
+        server.finish();
     }
 
     #[test]

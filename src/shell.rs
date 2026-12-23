@@ -1,5 +1,5 @@
 use crate::{
-    backend::Backend,
+    backend::{Backend, SandboxKind},
     cli::{Creation, ExecArgs, SandboxShell},
     commands::resource_id,
     stream,
@@ -112,6 +112,7 @@ async fn session(
                 },
             },
             json_output,
+            SandboxKind::Temporary,
         )
         .await
 }

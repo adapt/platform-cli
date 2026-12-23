@@ -7,6 +7,13 @@ use anyhow::{Result, bail};
 use serde_json::Value;
 use uuid::Uuid;
 
+/// Temporary shells own signal handling and delete their sandbox on disconnect.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SandboxKind {
+    Existing,
+    Temporary,
+}
+
 pub trait Backend {
     fn name(&self) -> &'static str;
 
@@ -41,7 +48,7 @@ pub trait Backend {
     async fn sandbox_usage(&self, _id: ResourceRef, _hours: &str) -> Result<Value> {
         self.unsupported("sandbox usage")
     }
-    async fn execute(&self, _args: ExecArgs, _json: bool) -> Result<u8> {
+    async fn execute(&self, _args: ExecArgs, _json: bool, _sandbox: SandboxKind) -> Result<u8> {
         self.unsupported("exec")
     }
     async fn executions(&self, _command: ExecCommand, _json: bool) -> Result<u8> {

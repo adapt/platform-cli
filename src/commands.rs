@@ -1,7 +1,7 @@
 use crate::{
     api::{self, Api},
     auth,
-    backend::{Backend, cloud::CloudBackend},
+    backend::{Backend, SandboxKind, cloud::CloudBackend},
     cli::*,
     config::{self, Config, Credential, CredentialKind},
     input, mcp, output, shell, skill, stream,
@@ -225,13 +225,39 @@ async fn put(api: &Api, path: &str, body: Value) -> Result<Value> {
     api.json(Method::PUT, path, Some(&body), &[], None).await
 }
 
-async fn create(api: &Api, path: &str, body: Value, creation: Creation) -> Result<Value> {
-    let key = creation
-        .idempotency_key
-        .unwrap_or_else(Uuid::new_v4)
-        .to_string();
-    api.json(Method::POST, path, Some(&body), &[], Some(&key))
+fn retry_hint(key: Uuid) -> String {
+    format!("Creation may have succeeded. Retry the same inputs with `--idempotency-key {key}`")
+}
+
+// A lost response can hide an accepted request. Don't suggest retrying
+// local validation failures, explicit rejections or known resources.
+fn creation_error(error: anyhow::Error, key: Uuid) -> anyhow::Error {
+    let unknown = if let Some(response) = error.downcast_ref::<api::ApiError>() {
+        response.resource_id.is_none()
+            && (response.status.is_server_error()
+                || response.status == reqwest::StatusCode::REQUEST_TIMEOUT)
+    } else if let Some(transport) = error.downcast_ref::<reqwest::Error>() {
+        !transport.is_builder() && !transport.is_connect()
+    } else {
+        error.is::<serde_json::Error>()
+    };
+    if unknown {
+        error.context(retry_hint(key))
+    } else {
+        error
+    }
+}
+
+async fn post_creation(api: &Api, path: &str, body: Value, key: Uuid) -> Result<Value> {
+    api.json(Method::POST, path, Some(&body), &[], Some(&key.to_string()))
         .await
+}
+
+async fn create(api: &Api, path: &str, body: Value, creation: Creation) -> Result<Value> {
+    let key = creation.idempotency_key.unwrap_or_else(Uuid::new_v4);
+    post_creation(api, path, body, key)
+        .await
+        .map_err(|error| creation_error(error, key))
 }
 
 async fn resources(backend: &impl Backend, command: Command, json: bool) -> Result<u8> {
@@ -255,7 +281,7 @@ async fn resources(backend: &impl Backend, command: Command, json: bool) -> Resu
             return Ok(0);
         }
         Command::Sandbox(command) => sandbox(backend, command).await?,
-        Command::Exec(args) => return backend.execute(args, json).await,
+        Command::Exec(args) => return backend.execute(args, json, SandboxKind::Existing).await,
         Command::Execs(command) => return backend.executions(command, json).await,
         Command::Files(command) => backend.files(command).await?,
         Command::Volumes(command) => backend.volumes(command).await?,
@@ -564,7 +590,12 @@ pub(crate) async fn wait_for(
     .with_context(|| format!("Timed out waiting for {id}; the operation continues on Platform"))?
 }
 
-pub(crate) async fn execute(api: &Api, args: ExecArgs, json_output: bool) -> Result<u8> {
+pub(crate) async fn execute(
+    api: &Api,
+    args: ExecArgs,
+    json_output: bool,
+    sandbox: SandboxKind,
+) -> Result<u8> {
     if args.tty && json_output {
         bail!("--tty cannot be combined with --json");
     }
@@ -579,22 +610,43 @@ pub(crate) async fn execute(api: &Api, args: ExecArgs, json_output: bool) -> Res
         let (cols, rows) = crossterm::terminal::size()?;
         body["terminal"] = json!({"rows":rows.max(1),"cols":cols.max(1),"term":"xterm-256color"});
     }
-    let result = create(
-        api,
-        &format!("/v1/sandboxes/{}/exec", args.sandbox),
-        body,
-        args.creation,
-    )
-    .await?;
+    let path = format!("/v1/sandboxes/{}/exec", args.sandbox);
+    let key = args.creation.idempotency_key.unwrap_or_else(Uuid::new_v4);
+    let request = post_creation(api, &path, body, key);
+    // A temporary shell handles its own signals and deletes the sandbox.
+    // Its --idempotency-key belongs to sandbox creation, not this execution.
+    if sandbox == SandboxKind::Temporary {
+        let id = resource_id(&request.await?)?;
+        return stream::attach_new(api, id, args.tty, json_output, sandbox).await;
+    }
+
+    let interrupt = tokio::signal::ctrl_c();
+    tokio::pin!(interrupt);
+    let result = tokio::select! {
+        result = request => result.map_err(|error| creation_error(error, key))?,
+        _ = &mut interrupt => {
+            eprintln!("\nInterrupted. {}", retry_hint(key));
+            return Ok(130);
+        }
+    };
+    let id = resource_id(&result).with_context(|| retry_hint(key))?;
     if args.detach {
         output::print(&result, json_output)?;
         return Ok(0);
     }
-    let id = resource_id(&result)?;
-    if args.stdin || args.tty {
-        stream::attach_new(api, id, args.tty, json_output).await
-    } else {
-        stream::logs(api, id, 0, json_output).await
+    let follow = async {
+        if args.stdin || args.tty {
+            stream::attach_new(api, id, args.tty, json_output, sandbox).await
+        } else {
+            stream::logs(api, id, 0, json_output).await
+        }
+    };
+    tokio::select! {
+        result = follow => result,
+        _ = &mut interrupt => {
+            eprintln!("\nDisconnected. To stop the remote command, run `adapt execs cancel {id}`.");
+            Ok(130)
+        }
     }
 }
 

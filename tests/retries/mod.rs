@@ -10,6 +10,46 @@ fn disconnect() -> Exchange {
 }
 
 #[test]
+fn lost_creation_response_reports_the_original_key_without_replaying_the_request() {
+    for args in [vec!["exec", ID, "--", "true"], vec!["volumes", "create"]] {
+        let server = Server::script(vec![disconnect()]);
+        let dir = tempfile::tempdir().unwrap();
+        let out = run(dir.path(), &server.url, &args);
+        let requests = server.finish();
+        assert_eq!(requests.len(), 1);
+        let key = &requests[0].headers["idempotency-key"];
+        uuid::Uuid::parse_str(key).unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(out.stdout.is_empty());
+        assert!(
+            stderr.contains(&format!("--idempotency-key {key}")),
+            "{stderr}"
+        );
+        assert_eq!(stderr.matches(key).count(), 1);
+    }
+}
+
+#[test]
+fn exec_reports_a_retry_key_only_when_the_creation_outcome_is_unknown() {
+    for (reply, unknown) in [
+        (Reply::json(403, json!({"message":"Forbidden"})), false),
+        (Reply::json(502, json!({"message":"Bad gateway"})), true),
+        (Reply::bytes("application/json", b"{".to_vec()), true),
+        (Reply::json(202, json!({})), true),
+    ] {
+        let server = Server::start(vec![Box::new(move |_| reply)]);
+        let dir = tempfile::tempdir().unwrap();
+        let out = run(dir.path(), &server.url, &["exec", ID, "--", "true"]);
+        let requests = server.finish();
+        let key = &requests[0].headers["idempotency-key"];
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(1));
+        assert_eq!(stderr.contains(key), unknown, "{stderr}");
+    }
+}
+
+#[test]
 fn sandbox_creation_wait_recovers_from_redeploy_without_creating_twice() {
     let server = Server::script(vec![
         http(step(

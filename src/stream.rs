@@ -1,6 +1,7 @@
 use crate::input::ResourceRef;
 use crate::{
     api::{Api, ApiError, ensure_success},
+    backend::SandboxKind,
     output,
 };
 use anyhow::{Context, Result, bail};
@@ -251,6 +252,7 @@ pub async fn attach(
     input: bool,
     tty: bool,
     json_output: bool,
+    sandbox: SandboxKind,
 ) -> Result<u8> {
     let id = id.into();
     if !api.authenticated {
@@ -262,8 +264,39 @@ pub async fn attach(
     if tty && json_output {
         bail!("--tty cannot be combined with --json");
     }
+    let mut last_sequence = after;
+    let result = live_session(api, &id, &mut last_sequence, input, tty, json_output).await;
+    // The terminal is out of raw mode before we print any recovery instructions.
+    let resume = || {
+        let flags = if tty { " -it" } else { "" };
+        format!(
+            "Resume with `adapt execs attach {id} --after {last_sequence}{flags}` (input is never replayed)"
+        )
+    };
+    match result {
+        Ok(Some(code)) => Ok(code),
+        Ok(None) => {
+            if sandbox == SandboxKind::Existing {
+                eprintln!("Detached. {}", resume());
+            }
+            Ok(0)
+        }
+        Err(error) if sandbox == SandboxKind::Existing => Err(error).with_context(resume),
+        Err(error) => Err(error),
+    }
+}
+
+/// A user-requested detach leaves the execution running without an exit code.
+async fn live_session(
+    api: &Api,
+    id: &ResourceRef,
+    last_sequence: &mut u64,
+    input: bool,
+    tty: bool,
+    json_output: bool,
+) -> Result<Option<u8>> {
     let mut url = api.url(&format!(
-        "/v1/execs/{id}/stream?after={after}&readOnly={}",
+        "/v1/execs/{id}/stream?after={last_sequence}&readOnly={}",
         !input
     ))?;
     let scheme = if url.scheme() == "https" { "wss" } else { "ws" };
@@ -287,13 +320,12 @@ pub async fn attach(
     let mut stdin = tokio::io::stdin();
     let mut buffer = [0u8; 4096];
     let mut input_open = input;
-    let mut last_sequence = after;
     let mut last_size = crossterm::terminal::size().unwrap_or((80, 24));
     let mut resize = tokio::time::interval(Duration::from_millis(250));
     loop {
         tokio::select! {
             message = reader.next() => {
-                let Some(message) = message else { bail!("Attachment disconnected. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"); };
+                let Some(message) = message else { bail!("Attachment disconnected"); };
                 match message? {
                     Message::Text(text) => {
                         let data: Value = serde_json::from_str(&text)?;
@@ -302,10 +334,10 @@ pub async fn attach(
                             "error" | "rejected" => bail!("Execution failed: {}", output::safe(data["message"].as_str().unwrap_or("runtime rejected the stream"))),
                             "stdout" | "stderr" => {
                                 let sequence = data["sequence"].as_u64().context("Missing live output sequence")?;
-                                if sequence <= last_sequence { continue; }
+                                if sequence <= *last_sequence { continue; }
                                 if json_output { output::print(&data, true)?; }
                                 else { write_output(kind, &STANDARD.decode(data["data_base64"].as_str().context("Missing live output bytes")?)?)?; }
-                                last_sequence = sequence;
+                                *last_sequence = sequence;
                             },
                             "gap" => {
                                 if json_output { output::print(&data, true)?; }
@@ -314,13 +346,13 @@ pub async fn attach(
                             "finished" => {
                                 if json_output { output::print(&data, true)?; }
                                 let _ = writer.close().await;
-                                return Ok(live_exit_code(&data["exit"]));
+                                return Ok(Some(live_exit_code(&data["exit"])));
                             },
                             _ => { if json_output { output::print(&data, true)?; } },
                         }
                     },
                     Message::Ping(bytes) => writer.send(Message::Pong(bytes)).await?,
-                    Message::Close(_) => bail!("Attachment closed before a result. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"),
+                    Message::Close(_) => bail!("Attachment closed before a result"),
                     _ => {},
                 }
             },
@@ -332,7 +364,7 @@ pub async fn attach(
                 } else {
                     if tty && buffer[..count].contains(&0x1d) {
                         writer.close().await?;
-                        return Ok(0);
+                        return Ok(None);
                     }
                     writer.send(Message::Binary(buffer[..count].to_vec().into())).await?;
                 }
@@ -350,10 +382,16 @@ pub async fn attach(
 
 /// Attach to a newly created execution. The create response can precede node
 /// startup, and a short command can finish before a writable socket is opened.
-pub async fn attach_new(api: &Api, id: Uuid, tty: bool, json_output: bool) -> Result<u8> {
+pub async fn attach_new(
+    api: &Api,
+    id: Uuid,
+    tty: bool,
+    json_output: bool,
+    sandbox: SandboxKind,
+) -> Result<u8> {
     let deadline = tokio::time::Instant::now() + api.timeout;
     loop {
-        let error = match attach(api, id, 0, true, tty, json_output).await {
+        let error = match attach(api, id, 0, true, tty, json_output, sandbox).await {
             Ok(code) => return Ok(code),
             Err(error) => error,
         };
@@ -367,7 +405,9 @@ pub async fn attach_new(api: &Api, id: Uuid, tty: bool, json_output: bool) -> Re
         if !retryable {
             return Err(error);
         }
-        let snapshot = api.get(&format!("/v1/execs/{id}")).await?;
+        let snapshot = api.get(&format!("/v1/execs/{id}")).await.with_context(|| {
+            format!("Could not check execution status with `adapt execs get {id}`")
+        })?;
         match snapshot["status"].as_str() {
             Some("exited" | "failed" | "timed_out" | "cancelled" | "interrupted") => {
                 return logs(api, id, 0, json_output).await;

@@ -1,4 +1,4 @@
-use super::Backend;
+use super::{Backend, SandboxKind};
 use crate::{
     api::{Api, ApiError},
     cli::*,
@@ -69,8 +69,8 @@ impl Backend for CloudBackend<'_> {
             )
             .await
     }
-    async fn execute(&self, args: ExecArgs, json: bool) -> Result<u8> {
-        commands::execute(self.0, args, json).await
+    async fn execute(&self, args: ExecArgs, json: bool, sandbox: SandboxKind) -> Result<u8> {
+        commands::execute(self.0, args, json, sandbox).await
     }
     async fn executions(&self, command: ExecCommand, json: bool) -> Result<u8> {
         let result = match command {
@@ -88,7 +88,18 @@ impl Backend for CloudBackend<'_> {
                 after,
                 stdin,
                 tty,
-            } => return stream::attach(self.0, id, after, stdin || tty, tty, json).await,
+            } => {
+                return stream::attach(
+                    self.0,
+                    id,
+                    after,
+                    stdin || tty,
+                    tty,
+                    json,
+                    SandboxKind::Existing,
+                )
+                .await;
+            }
         };
         output::print(&result, json)?;
         Ok(0)

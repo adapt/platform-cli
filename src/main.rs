@@ -44,8 +44,11 @@ fn main() -> ExitCode {
 }
 
 async fn run(cli: Cli) -> ExitCode {
-    let result = if matches!(&cli.command, Command::Sandbox(cli::SandboxCommand::Sh(_))) {
-        // This command owns its sandbox and must finish cleanup before returning.
+    let result = if matches!(
+        &cli.command,
+        Command::Exec(_) | Command::Sandbox(cli::SandboxCommand::Sh(_))
+    ) {
+        // These commands handle interrupts with the execution ID or sandbox cleanup in scope.
         commands::run(cli).await
     } else {
         // Stopping an endpoint request leaves no remote work behind.

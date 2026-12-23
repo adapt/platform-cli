@@ -85,7 +85,7 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
         ],
     );
     assert_eq!(success(&output)["status"], "provisioning");
-    assert!(!String::from_utf8_lossy(&output.stderr).contains("$HOME"));
+    assert!(output.stderr.is_empty(), "{:?}", output.stderr);
     server.finish();
 }
 
@@ -175,7 +175,7 @@ fn reports_resource_error_without_retrying_a_creation() {
         uuid::Uuid::parse_str(&r.headers["idempotency-key"]).unwrap();
         let mut response = Reply::json(
             503,
-            json!({"error":{"code":"SERVICE_UNAVAILABLE","message":"Backend unavailable","resourceId":ID}}),
+            json!({"error":{"code":"SERVICE_UNAVAILABLE","message":format!("Backend unavailable for request {}", r.headers["idempotency-key"]),"resourceId":ID}}),
         );
         response.headers.push(("Retry-After".into(), "10".into()));
         response
@@ -184,16 +184,16 @@ fn reports_resource_error_without_retrying_a_creation() {
     let output = run(dir.path(), &server.url, &["volumes", "create"]);
     assert!(!output.status.success());
     let error = String::from_utf8_lossy(&output.stderr);
-    for text in [
-        "SERVICE_UNAVAILABLE",
-        ID,
-        "retry after 10",
-        "--idempotency-key",
-    ] {
+    for text in ["SERVICE_UNAVAILABLE", ID, "retry after 10"] {
         assert!(error.contains(text), "{error}");
     }
+    let requests = server.finish();
+    assert!(
+        !error.contains(&requests[0].headers["idempotency-key"]),
+        "{error}"
+    );
+    assert!(!error.to_lowercase().contains("idempotency"), "{error}");
     assert!(output.stdout.is_empty());
-    server.finish();
 }
 
 #[test]
@@ -661,7 +661,85 @@ fn exec_uses_argv_and_reconnects_logs_without_replaying_output() {
     );
     assert_eq!(out.status.code(), Some(7));
     assert_eq!(out.stdout, b"hi");
-    assert!(String::from_utf8_lossy(&out.stderr).contains("remote error"));
+    assert_eq!(
+        String::from_utf8_lossy(&out.stderr),
+        "Log stream interrupted; reconnecting after cursor 1…\nremote error"
+    );
+    server.finish();
+}
+
+#[test]
+fn log_failure_keeps_the_cursor_without_printing_the_execution_id() {
+    let server = Server::start(vec![Box::new(|r| {
+        assert_eq!(r.target, format!("/v1/execs/{ID}/events?cursor=42"));
+        Reply::json(
+            404,
+            json!({"error":{"code":"NOT_FOUND","message":format!("Execution not found: {ID}"),"resourceId":ID}}),
+        )
+    })]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(
+        dir.path(),
+        &server.url,
+        &["execs", "logs", ID, "--cursor", "42"],
+    );
+    assert!(!out.status.success());
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(error.contains("Execution not found"), "{error}");
+    assert!(error.contains("--cursor 42"), "{error}");
+    assert!(!error.contains(ID), "{error}");
+    server.finish();
+}
+
+#[test]
+fn attachment_failure_keeps_the_sequence_without_printing_the_execution_id() {
+    use tokio_tungstenite::tungstenite::Message;
+    let server = Server::script(vec![websocket(|mut ws| {
+        assert!(matches!(ws.read().unwrap(), Message::Text(_)));
+        ws.send(Message::Text(
+            json!({"kind":"stdout","sequence":3,"data_base64":"aGk="})
+                .to_string()
+                .into(),
+        ))
+        .unwrap();
+        ws.close(None).unwrap();
+    })]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(
+        dir.path(),
+        &server.url,
+        &["execs", "attach", KEY, "--stdin"],
+    );
+    assert!(!out.status.success());
+    assert_eq!(out.stdout, b"hi");
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(error.contains("--after 3"), "{error}");
+    assert!(!error.contains(KEY), "{error}");
+    server.finish();
+}
+
+#[test]
+fn live_execution_error_omits_the_id_echoed_by_the_runtime() {
+    use tokio_tungstenite::tungstenite::Message;
+    let server = Server::script(vec![websocket(|mut ws| {
+        assert!(matches!(ws.read().unwrap(), Message::Text(_)));
+        ws.send(Message::Text(
+            json!({"kind":"rejected","message":format!("Cannot attach to {KEY}")})
+                .to_string()
+                .into(),
+        ))
+        .unwrap();
+    })]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(
+        dir.path(),
+        &server.url,
+        &["execs", "attach", KEY, "--stdin"],
+    );
+    assert!(!out.status.success());
+    let error = String::from_utf8_lossy(&out.stderr);
+    assert!(error.contains("Cannot attach"), "{error}");
+    assert!(!error.contains(KEY), "{error}");
     server.finish();
 }
 

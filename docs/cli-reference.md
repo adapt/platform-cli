@@ -260,7 +260,7 @@ Use these options to change its behavior:
 
 | Option | Behavior |
 | --- | --- |
-| `--detach` | Return execution details immediately |
+| `--detach` | Print execution details, including the execution ID, to stdout immediately |
 | `--stdin` or `-i` | Send stdin through a live WebSocket connection |
 | `--tty` or `-t` | Create an interactive terminal and enable stdin |
 
@@ -553,7 +553,7 @@ Member and API-key lists use `--offset` with pages of 50 entries.
 | `events` | Newline-delimited JSON |
 | `skill show` | Markdown, including with `--json` |
 
-The CLI sends progress, login links, and idempotency keys to stderr.
+The CLI sends progress and login links to stderr.
 The `events` command reports disconnections.
 After a reconnect, it sends a reset event.
 When you receive a reset event, request current resource data again.
@@ -562,11 +562,12 @@ When you receive a reset event, request current resource data again.
 
 An idempotency key identifies a request so that a retry does not create the resource again.
 Sandbox, volume, endpoint, image, image pull, and execution creation require an idempotency UUID.
-The CLI generates a key and prints it before it sends the request.
-If you lose the response, retry with the same key and the same input:
+By default, the CLI generates a key silently.
+To retry safely if you lose the response, supply your own UUID on the first request.
+Reuse that UUID and the same inputs for each retry.
 
 ```sh
-adapt sandbox create --image ubuntu:24.04 --idempotency-key YOUR_PREVIOUS_UUID
+adapt sandbox create --image ubuntu:24.04 --idempotency-key YOUR_UUID
 ```
 
 ### Automatic retries and waits

@@ -84,7 +84,8 @@ async fn sse(
             .send(),
     )
     .await
-    .context("Timed out opening event stream")??;
+    .context("Timed out opening event stream")?
+    .map_err(reqwest::Error::without_url)?;
     let response = ensure_success(response).await?;
     if !response
         .headers()
@@ -100,7 +101,7 @@ async fn sse(
         .await
         .context("Event stream was idle for 90 seconds")?
     {
-        decoder.push(&chunk?)?;
+        decoder.push(&chunk.map_err(reqwest::Error::without_url)?)?;
         while let Some(event) = decoder.events.pop_front() {
             if let Some(exit) = consume(event)? {
                 return Ok(exit);
@@ -175,7 +176,7 @@ pub async fn logs(
                     })
                 {
                     return Err(error).with_context(|| {
-                        format!("Resume with `adapt execs logs {id} --cursor {cursor}`")
+                        format!("Resume with `adapt execs logs ID --cursor {cursor}`")
                     });
                 }
                 eprintln!("Log stream interrupted; reconnecting after cursor {cursor}…");
@@ -293,13 +294,17 @@ pub async fn attach(
     loop {
         tokio::select! {
             message = reader.next() => {
-                let Some(message) = message else { bail!("Attachment disconnected. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"); };
+                let Some(message) = message else { bail!("Attachment disconnected. Resume with `adapt execs attach ID --after {last_sequence}` (input is never replayed)"); };
                 match message? {
                     Message::Text(text) => {
                         let data: Value = serde_json::from_str(&text)?;
                         let kind = data["kind"].as_str().unwrap_or("");
                         match kind {
-                            "error" | "rejected" => bail!("Execution failed: {}", output::safe(data["message"].as_str().unwrap_or("runtime rejected the stream"))),
+                            "error" | "rejected" => {
+                                let message = data["message"].as_str().unwrap_or("runtime rejected the stream");
+                                let message = output::redact_ids(message, &[Some(&id.to_string())]);
+                                bail!("Execution failed: {}", output::safe(&message));
+                            }
                             "stdout" | "stderr" => {
                                 let sequence = data["sequence"].as_u64().context("Missing live output sequence")?;
                                 if sequence <= last_sequence { continue; }
@@ -320,7 +325,7 @@ pub async fn attach(
                         }
                     },
                     Message::Ping(bytes) => writer.send(Message::Pong(bytes)).await?,
-                    Message::Close(_) => bail!("Attachment closed before a result. Resume with `adapt execs attach {id} --after {last_sequence}` (input is never replayed)"),
+                    Message::Close(_) => bail!("Attachment closed before a result. Resume with `adapt execs attach ID --after {last_sequence}` (input is never replayed)"),
                     _ => {},
                 }
             },

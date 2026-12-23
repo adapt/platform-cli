@@ -230,12 +230,9 @@ async fn create(api: &Api, path: &str, body: Value, creation: Creation) -> Resul
         .idempotency_key
         .unwrap_or_else(Uuid::new_v4)
         .to_string();
-    eprintln!("Idempotency key: {key}");
     api.json(Method::POST, path, Some(&body), &[], Some(&key))
         .await
-        .with_context(|| {
-            format!("Creation failed; retry the same inputs with --idempotency-key {key}")
-        })
+        .context("Creation failed")
 }
 
 async fn resources(backend: &impl Backend, command: Command, json: bool) -> Result<u8> {
@@ -595,7 +592,6 @@ pub(crate) async fn execute(api: &Api, args: ExecArgs, json_output: bool) -> Res
         return Ok(0);
     }
     let id = resource_id(&result)?;
-    eprintln!("Execution: {id}");
     if args.stdin || args.tty {
         stream::attach_new(api, id, args.tty, json_output).await
     } else {
@@ -627,7 +623,7 @@ pub(crate) async fn files(api: &Api, command: FileCommand) -> Result<Value> {
                 .transpose()?
                 .or_else(|| sandbox.uuid())
                 .context("File upload response is missing the resolved sandbox ID")?;
-            api::checked(response).await?;
+            api::response_bytes(response).await?;
             Ok(json!({"uploaded":remote,"sandboxId":id.to_string()}))
         }
         FileCommand::Get {

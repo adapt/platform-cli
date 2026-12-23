@@ -139,7 +139,7 @@ sessions are refused. `mcp list` shows authorized MCP clients.
 
 Normal commands print JSON when piped; `--json` requests it explicitly. Execution
 and log commands stream raw output unless `--json` is supplied, in which case
-they emit newline-delimited events. Progress and idempotency keys go to stderr.
+they emit newline-delimited events. Progress goes to stderr.
 
 Resource listings return objects such as `{"sandboxes": [...], "nextCursor": ...}`.
 Use `--all` to follow cursor pages.
@@ -148,9 +148,9 @@ JSON API reads retry transient connection and gateway failures with backoff,
 honoring `Retry-After` within the original `--timeout` budget. Readiness waits keep
 their overall deadline. Authentication errors and invalid JSON fail immediately.
 
-Resource creation and execution print an idempotency UUID before sending the
-request. If a response is lost, retry with the same inputs and
-`--idempotency-key UUID` to avoid creating another resource. Mutations are not
+Resource creation and execution generate an idempotency UUID silently by default.
+For safe retries, supply `--idempotency-key UUID` on the first request and
+reuse the same UUID and inputs if the response is lost. Mutations are not
 automatically retried. `--wait` waits for readiness; an accepted asynchronous
 operation is not necessarily complete. For endpoints without a dedicated
 command, `adapt api METHOD /v1/PATH --data @request.json` uses the same profile

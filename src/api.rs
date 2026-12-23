@@ -122,7 +122,7 @@ impl Api {
         }
         let request = request.build()?;
         if !retry_reads {
-            return self.json_response(request).await;
+            return self.json_response(request, key).await;
         }
         let deadline = Instant::now() + self.timeout;
         tokio::time::timeout_at(deadline, async {
@@ -133,7 +133,7 @@ impl Api {
                 let attempt = request
                     .try_clone()
                     .context("Cannot replay Platform request")?;
-                let error = match self.json_response(attempt).await {
+                let error = match self.json_response(attempt, key).await {
                     Ok(value) => return Ok(value),
                     Err(error) => error,
                 };
@@ -155,7 +155,7 @@ impl Api {
         .context("Platform request timed out (including read retries)")?
     }
 
-    async fn json_response(&self, request: Request) -> Result<Value> {
+    async fn json_response(&self, request: Request, key: Option<&str>) -> Result<Value> {
         let response = self
             .client
             .execute(request)
@@ -163,7 +163,8 @@ impl Api {
             .map_err(|e| e.without_url())
             .context("Platform request failed")?;
         let status = response.status();
-        let data = checked(response).await?;
+        let response = check_status(response, key).await?;
+        let data = response_bytes(response).await?;
         if data.is_empty() {
             return Ok(json!({"status":status.as_u16()}));
         }
@@ -284,9 +285,20 @@ impl fmt::Display for ApiError {
 impl std::error::Error for ApiError {}
 
 pub async fn ensure_success(response: Response) -> Result<Response> {
+    check_status(response, None).await
+}
+
+async fn check_status(response: Response, key: Option<&str>) -> Result<Response> {
     if response.status().is_success() {
         return Ok(response);
     }
+    let path = response.url().path();
+    let exec_id = path
+        .strip_prefix("/v1/execs/")
+        .and_then(|rest| rest.split('/').next())
+        .map(str::to_owned);
+    let is_execution =
+        exec_id.is_some() || (path.starts_with("/v1/sandboxes/") && path.ends_with("/exec"));
     let status = response.status();
     let retry_after = response
         .headers()
@@ -300,12 +312,18 @@ pub async fn ensure_success(response: Response) -> Result<Response> {
         .unwrap_or_default();
     let value: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     let error = &value["error"];
+    // Execution errors can identify the run in the URL, resourceId, or both.
+    let resource_id = error["resourceId"].as_str();
+    let hidden = [
+        key,
+        exec_id.as_deref(),
+        resource_id.filter(|_| is_execution),
+    ];
     let code = error["code"]
         .as_str()
         .or_else(|| value["code"].as_str())
         .or_else(|| error.as_str())
-        .unwrap_or("HTTP_ERROR")
-        .to_owned();
+        .unwrap_or("HTTP_ERROR");
     let message = error["message"]
         .as_str()
         .or_else(|| value["message"].as_str())
@@ -314,13 +332,14 @@ pub async fn ensure_success(response: Response) -> Result<Response> {
             status
                 .canonical_reason()
                 .unwrap_or("Unexpected HTTP response")
-        })
-        .to_owned();
+        });
     Err(ApiError {
         status,
-        code,
-        message,
-        resource_id: error["resourceId"].as_str().map(str::to_owned),
+        code: output::redact_ids(code, &hidden),
+        message: output::redact_ids(message, &hidden),
+        resource_id: resource_id
+            .filter(|id| !is_execution && Some(*id) != key)
+            .map(str::to_owned),
         retry_after,
     }
     .into())
@@ -337,6 +356,6 @@ pub async fn limited_bytes(mut response: Response, max: usize) -> Result<Vec<u8>
     Ok(data)
 }
 
-pub async fn checked(response: Response) -> Result<Vec<u8>> {
-    limited_bytes(ensure_success(response).await?, 32 * 1024 * 1024).await
+pub async fn response_bytes(response: Response) -> Result<Vec<u8>> {
+    limited_bytes(response, 32 * 1024 * 1024).await
 }

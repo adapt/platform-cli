@@ -96,7 +96,7 @@ fn exec_sends_prefix_and_preserves_canonical_output_and_idempotency() {
         Reply::json(202, json!({"id":KEY,"sandboxId":ID}))
     })]);
     let dir = tempfile::tempdir().unwrap();
-    let result = success(&run(
+    let output = run(
         dir.path(),
         &server.url,
         &[
@@ -109,7 +109,10 @@ fn exec_sends_prefix_and_preserves_canonical_output_and_idempotency() {
             "uname",
             "-a",
         ],
-    ));
+    );
+    let result = success(&output);
+    assert!(output.stderr.is_empty());
+    assert_eq!(result["id"], KEY);
     assert_eq!(result["sandboxId"], ID);
     server.finish();
 }

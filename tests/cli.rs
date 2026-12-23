@@ -85,7 +85,7 @@ fn sandbox_creation_preserves_literals_and_idempotency() {
         ],
     );
     assert_eq!(success(&output)["status"], "provisioning");
-    assert!(!String::from_utf8_lossy(&output.stderr).contains("$HOME"));
+    assert!(output.stderr.is_empty());
     server.finish();
 }
 
@@ -184,16 +184,15 @@ fn reports_resource_error_without_retrying_a_creation() {
     let output = run(dir.path(), &server.url, &["volumes", "create"]);
     assert!(!output.status.success());
     let error = String::from_utf8_lossy(&output.stderr);
-    for text in [
-        "SERVICE_UNAVAILABLE",
-        ID,
-        "retry after 10",
-        "--idempotency-key",
-    ] {
+    for text in ["SERVICE_UNAVAILABLE", ID, "retry after 10"] {
         assert!(error.contains(text), "{error}");
     }
     assert!(output.stdout.is_empty());
-    server.finish();
+    let requests = server.finish();
+    assert!(
+        !error.contains(&requests[0].headers["idempotency-key"]),
+        "{error}"
+    );
 }
 
 #[test]
@@ -633,6 +632,34 @@ fn api_key_stdin_validates_and_uses_key_organization() {
     assert_eq!(success(&output)["organizationId"], ORG);
     assert!(!String::from_utf8_lossy(&output.stdout).contains("imported-key"));
     server.finish();
+}
+
+#[test]
+fn exec_forwards_only_remote_output_and_exit_code() {
+    let server = Server::start(vec![
+        step(
+            "POST",
+            format!("/v1/sandboxes/{ID}/exec"),
+            None,
+            json!({"id":KEY}),
+        ),
+        Box::new(|r| {
+            assert_eq!(r.target, format!("/v1/execs/{KEY}/events?cursor=0"));
+            let events = concat!(
+                "event: stdout\ndata: {\"sequence\":1,\"data\":\"hello\"}\n\n",
+                "event: stderr\ndata: {\"sequence\":2,\"data\":\"remote error\"}\n\n",
+                "event: exit\ndata: {\"status\":\"exited\",\"exitCode\":7}\n\n",
+            );
+            Reply::bytes("text/event-stream", events.as_bytes().to_vec())
+        }),
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    let out = run(dir.path(), &server.url, &["exec", ID, "--", "test-command"]);
+    let requests = server.finish();
+    uuid::Uuid::parse_str(&requests[0].headers["idempotency-key"]).unwrap();
+    assert_eq!(out.status.code(), Some(7));
+    assert_eq!(out.stdout, b"hello");
+    assert_eq!(out.stderr, b"remote error");
 }
 
 #[test]

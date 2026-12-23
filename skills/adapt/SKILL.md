@@ -148,9 +148,9 @@ JSON API reads retry transient connection and gateway failures with backoff,
 honoring `Retry-After` within the original `--timeout` budget. Readiness waits keep
 their overall deadline. Authentication errors and invalid JSON fail immediately.
 
-Resource creation and execution generate an idempotency UUID silently by default.
-For safe retries, supply `--idempotency-key UUID` on the first request and
-reuse the same UUID and inputs if the response is lost. Mutations are not
+Resource creation and execution generate an idempotency UUID by default.
+If the request fails, retry with the same inputs and the `--idempotency-key UUID`
+shown in the error to avoid creating another resource. Mutations are not
 automatically retried. `--wait` waits for readiness; an accepted asynchronous
 operation is not necessarily complete. For endpoints without a dedicated
 command, `adapt api METHOD /v1/PATH --data @request.json` uses the same profile

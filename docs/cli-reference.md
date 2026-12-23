@@ -562,12 +562,12 @@ When you receive a reset event, request current resource data again.
 
 An idempotency key identifies a request so that a retry does not create the resource again.
 Sandbox, volume, endpoint, image, image pull, and execution creation require an idempotency UUID.
-By default, the CLI generates a key silently.
-To retry safely if you lose the response, supply your own UUID on the first request.
-Reuse that UUID and the same inputs for each retry.
+The CLI generates a key unless you supply one with `--idempotency-key`.
+If the creation request fails, the error includes the key for retrying.
+Reuse that key and the same inputs for each retry.
 
 ```sh
-adapt sandbox create --image ubuntu:24.04 --idempotency-key YOUR_UUID
+adapt sandbox create --image ubuntu:24.04 --idempotency-key YOUR_PREVIOUS_UUID
 ```
 
 ### Automatic retries and waits

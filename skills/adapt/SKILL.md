@@ -48,21 +48,22 @@ adapt sandbox list --query NAME_OR_ID_PREFIX --all --json
 adapt images list --all --json
 adapt images list --name IMAGE_NAME --status ready --all --json
 adapt sandbox sh --image ubuntu:24.04 -- uname -a
-adapt sandbox sh --image-id IMAGE_ID --cpu 2 --memory 2048 -- /bin/sh -lc 'echo hello; uname -a'
+adapt sandbox sh --image-id IMAGE_ID --cpu 2 --memory 2048 -- /bin/sh -c 'echo hello; uname -a'
 adapt sandbox create --image-id IMAGE_ID --wait
 adapt sandbox usage SANDBOX_ID --hours 24 --json
-adapt exec SANDBOX_ID --cwd /app -- /bin/sh -lc 'npm test'
+adapt exec SANDBOX_ID --cwd /app -- /bin/sh -c 'npm test'
 ```
 
 `sandbox sh` creates a temporary sandbox, waits for it to run, executes the
 command, and deletes the sandbox and its disk when finished. Copy needed
-artifacts out before exit. Without a command it opens a login shell and requires
-a terminal. It accepts all `sandbox create` options, including environment
-variables (`--env KEY=VALUE`), encrypted sets (`--variable-set ID`), resource
-limits, and `--data @request.json`. Memory and disk flags use MiB; `--ttl` uses
-seconds. Sandboxes expire after one hour by default; `--no-expiry` disables expiry.
+artifacts out before exit. Without a command it opens an interactive non-login
+shell and requires a terminal. It accepts all `sandbox create` options, including
+environment variables (`--env KEY=VALUE`), encrypted sets (`--variable-set ID`),
+resource limits, and `--data @request.json`. Memory and disk flags use MiB.
+`--ttl` uses seconds. Sandboxes expire after one hour by default.
+`--no-expiry` disables expiry.
 
-Arguments after `--` are literal argv. Use `/bin/sh -lc 'SCRIPT'` for shell
+Arguments after `--` are literal argv. Use `/bin/sh -c 'SCRIPT'` for shell
 expansion, pipes, or redirection. Paths and programs run inside the sandbox.
 `sandbox sh` forwards stdin automatically; `exec` needs `--stdin` for live input.
 Use `exec --detach` to return execution metadata immediately, or `exec -it`

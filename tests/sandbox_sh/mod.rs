@@ -33,11 +33,9 @@ fn execution(interactive: bool) -> Exchange {
             assert_eq!(body["terminal"]["rows"], 30);
             assert_eq!(body["argv"][0], "/bin/sh");
             assert_eq!(body["argv"][1], "-c");
-            assert!(
-                body["argv"][2]
-                    .as_str()
-                    .unwrap()
-                    .contains("exec \"$shell\" -il")
+            assert_eq!(
+                body["argv"][2].as_str().unwrap().lines().last(),
+                Some("exec \"$shell\" -i")
             );
         } else {
             assert!(body.get("terminal").is_none());

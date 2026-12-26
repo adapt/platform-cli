@@ -193,9 +193,12 @@ adapt sandbox sh --image-id IMAGE_ID --variable-set VARIABLE_SET_ID
 
 Cloud `sandbox sh` accepts every `sandbox create` option, including `--data`.
 It always waits for the sandbox to run, even without `--wait`.
-Without a command, it requires a terminal and opens an interactive login shell.
-It selects the shell from the guest's `$SHELL` or passwd entry.
+Without a command, it requires a terminal and opens an interactive non-login shell.
+The CLI selects the shell from the guest's `$SHELL` or passwd entry.
 If neither is available, it uses Bash or `/bin/sh`.
+
+An interactive non-login shell skips login profiles that can reset the image's `PATH`.
+To load a login profile in an image with Bash, run `exec bash -l` in the shell.
 
 To run a command, put the command after `--`:
 
@@ -203,11 +206,11 @@ To run a command, put the command after `--`:
 adapt sandbox sh -- uname -a
 adapt sandbox sh --image python:3.13 -- python -c 'print("hello")'
 printf 'hello\n' | adapt sandbox sh -- cat
-adapt sandbox sh -- /bin/sh -lc 'echo hello; uname -a'
+adapt sandbox sh -- /bin/sh -c 'echo hello; uname -a'
 ```
 
 The CLI passes arguments after `--` directly to the remote program.
-For shell expressions, use `/bin/sh -lc`.
+For shell expressions, use `/bin/sh -c`.
 With a command, `sandbox sh` accepts stdin and streams stdout and stderr.
 It works without a terminal and returns the remote exit code.
 Use `--json` for JSON events.
@@ -251,7 +254,7 @@ Use `--json` for the exact Platform totals and chart points.
 
 ```sh
 adapt sandbox create --image ubuntu:24.04 --cpu 2 --memory 2048 --wait
-adapt exec SANDBOX_ID -- /bin/sh -lc 'echo hello; uname -a'
+adapt exec SANDBOX_ID -- /bin/sh -c 'echo hello; uname -a'
 adapt exec SANDBOX_ID -it -- /bin/sh
 ```
 

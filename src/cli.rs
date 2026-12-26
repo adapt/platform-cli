@@ -272,9 +272,9 @@ pub enum SandboxCommand {
         hours: String,
     },
     Create(SandboxCreate),
-    /// Run a login shell or command in a temporary sandbox, then delete it
+    /// Run an interactive shell or command in a temporary sandbox, then delete it
     #[command(
-        after_help = "Accepts all sandbox create options and waits for the sandbox to run.\nWithout COMMAND, opens an interactive login shell (requires a terminal).\nWith COMMAND, forwards stdin and streams output. Returns the remote exit code.\nThe sandbox is deleted when the shell or command exits."
+        after_help = "Accepts all sandbox create options and waits for the sandbox to run.\nWithout COMMAND, opens an interactive non-login shell (requires a terminal).\nWith COMMAND, forwards stdin and streams output. Returns the remote exit code.\nThe sandbox is deleted when the shell or command exits."
     )]
     Sh(SandboxShell),
     Start {
@@ -317,7 +317,7 @@ pub struct SandboxList {
 pub struct SandboxShell {
     #[command(flatten)]
     pub create: SandboxCreate,
-    /// Command and literal arguments to run instead of an interactive login shell
+    /// Command and literal arguments to run instead of an interactive shell
     #[arg(last = true, num_args = 1.., value_name = "COMMAND")]
     pub argv: Vec<String>,
 }

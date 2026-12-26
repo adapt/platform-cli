@@ -9,7 +9,8 @@ use uuid::Uuid;
 
 // Honor an explicitly configured SHELL, then the guest user's passwd entry.
 // The bootstrap uses only /bin/sh plus optional tools found in common images.
-const LOGIN_SHELL: &str = r#"shell=${SHELL:-}
+// Login profiles can replace the PATH supplied by the image.
+const INTERACTIVE_SHELL: &str = r#"shell=${SHELL:-}
 if [ -z "$shell" ] && command -v getent >/dev/null 2>&1; then
     entry=$(getent passwd "$(id -u)") || :
     shell=${entry##*:}
@@ -17,7 +18,7 @@ fi
 if [ -z "$shell" ] || [ ! -x "$shell" ]; then
     if [ -x /bin/bash ]; then shell=/bin/bash; else shell=/bin/sh; fi
 fi
-exec "$shell" -il"#;
+exec "$shell" -i"#;
 
 pub fn validate(args: &SandboxShell, json_output: bool) -> Result<()> {
     let interactive = args.argv.is_empty();
@@ -106,7 +107,7 @@ async fn session(
                 tty: interactive,
                 creation: Creation::default(),
                 argv: if interactive {
-                    vec!["/bin/sh".into(), "-c".into(), LOGIN_SHELL.into()]
+                    vec!["/bin/sh".into(), "-c".into(), INTERACTIVE_SHELL.into()]
                 } else {
                     argv
                 },

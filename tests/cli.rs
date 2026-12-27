@@ -115,6 +115,41 @@ fn blocking_public_egress_keeps_private_membership_and_clears_public_grants() {
 }
 
 #[test]
+fn compute_private_only_uses_managed_dns_even_with_an_explicit_resolver() {
+    let dir = tempfile::tempdir().unwrap();
+    for initial in [
+        json!({}),
+        json!({"dns": null}),
+        json!({"dns": "1.1.1.1", "egress": "open", "hostnames": [{"hostname":"example.org","port":443}]}),
+    ] {
+        let data = json!({"provider":"compute", "imageId": KEY, "network":initial}).to_string();
+        let server = Server::start(vec![step(
+            "POST",
+            "/v1/sandboxes".into(),
+            Some(json!({
+                "provider": "compute", "imageId": KEY,
+                "network": {"internal": {"networkId": ID}, "egress": "allowlist", "allow": []}
+            })),
+            json!({"id": KEY}),
+        )]);
+        success(&run(
+            dir.path(),
+            &server.url,
+            &[
+                "sandbox",
+                "create",
+                "--data",
+                &data,
+                "--network",
+                ID,
+                "--no-public-egress",
+            ],
+        ));
+        server.finish();
+    }
+}
+
+#[test]
 fn follows_pages_and_retains_json_envelope() {
     let dir = tempfile::tempdir().unwrap();
     for (args, path, field) in [

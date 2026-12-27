@@ -474,6 +474,7 @@ pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Val
         if body["network"].is_null() {
             body["network"] = json!({});
         }
+        let compute = body["provider"] == "compute";
         let policy = body["network"]
             .as_object_mut()
             .context("network must be a JSON object")?;
@@ -487,7 +488,12 @@ pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Val
             }
             policy.insert("allow".into(), json!([]));
             policy.remove("hostnames");
-            policy.insert("dns".into(), Value::Null);
+            // Compute manages private DNS and rejects even an explicit null.
+            if compute {
+                policy.remove("dns");
+            } else {
+                policy.insert("dns".into(), Value::Null);
+            }
         }
     }
     for (field, pairs) in [("env", &args.env), ("labels", &args.labels)] {

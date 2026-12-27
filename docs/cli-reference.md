@@ -323,6 +323,14 @@ the sandbox's existing public egress policy. Add `--no-public-egress` to block
 outbound public traffic and public DNS, including any grants supplied in
 `--data`. Private DNS and peer connections still work on the network.
 
+The flag removes any `network.dns` setting from `--data` on both providers.
+For Compute, use an empty network or one already using the image's cell.
+
+```sh
+adapt sandbox create --data '{"provider":"compute"}' --image-id IMAGE_ID \
+  --network NETWORK_ID --no-public-egress --wait
+```
+
 Use `adapt networks get NETWORK_ID` to inspect the network or
 `adapt networks rename NETWORK_ID NAME` to rename it. After deleting its
 sandboxes, run `adapt networks delete NETWORK_ID`. The `networks list` command

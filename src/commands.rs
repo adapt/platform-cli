@@ -487,7 +487,8 @@ pub(crate) async fn create_sandbox(api: &Api, args: SandboxCreate) -> Result<Val
             }
             policy.insert("allow".into(), json!([]));
             policy.remove("hostnames");
-            policy.insert("dns".into(), Value::Null);
+            // An empty allowlist disables public DNS on both providers.
+            policy.remove("dns");
         }
     }
     for (field, pairs) in [("env", &args.env), ("labels", &args.labels)] {

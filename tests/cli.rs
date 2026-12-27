@@ -102,7 +102,7 @@ fn blocking_public_egress_keeps_private_membership_and_clears_public_grants() {
         "POST",
         "/v1/sandboxes".into(),
         Some(
-            json!({"network": {"internal": {"networkId": ID}, "egress": "allowlist", "allow": [], "dns": null}}),
+            json!({"network": {"internal": {"networkId": ID}, "egress": "allowlist", "allow": []}}),
         ),
         json!({"id": KEY}),
     )]);
